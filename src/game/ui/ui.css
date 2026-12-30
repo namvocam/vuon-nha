@@ -19,3 +19,207 @@ html, body {
 #game canvas {
   display: block;
 }
+
+/* Lớp giao diện HTML: luôn 960×540, được main.ts co giãn và đặt trùng lên canvas. */
+#ui {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 540px;
+  transform-origin: 0 0;
+  pointer-events: none;
+  color: #3a2a1c;
+  font-size: 14px;
+  user-select: none;
+}
+
+#ui button { font: inherit; cursor: pointer; }
+#ui [hidden] { display: none !important; }
+
+.hud, .hud-help, .toolbar, .seed-picker, .dialog-backdrop { pointer-events: auto; }
+
+.hud {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 190px;
+  padding: 8px 10px;
+  background: rgba(255, 246, 219, 0.94);
+  border: 2px solid #b98a52;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+}
+.hud-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hud-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-name:hover { text-decoration: underline; }
+.hud-level { font-weight: 700; color: #8a5a33; white-space: nowrap; }
+.hud-xp {
+  position: relative;
+  height: 14px;
+  margin: 6px 0;
+  background: #e3d3a8;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.hud-xp-fill { height: 100%; background: #6fbf4f; transition: width 0.3s; }
+.hud-xp-text { position: absolute; inset: 0; font-size: 11px; line-height: 14px; text-align: center; }
+.hud-gold { font-weight: 700; color: #a8710f; }
+
+.hud-help {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #b98a52;
+  border-radius: 50%;
+  background: rgba(255, 246, 219, 0.94);
+  color: #8a5a33;
+  font-weight: 700;
+}
+
+.toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: rgba(255, 246, 219, 0.94);
+  border: 2px solid #b98a52;
+  border-radius: 12px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+}
+.tool {
+  position: relative;
+  width: 96px;
+  height: 46px;
+  padding: 2px 4px;
+  border: 2px solid #d8bd8a;
+  border-radius: 8px;
+  background: #fffaf0;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.tool:hover { background: #fff3d6; }
+.tool.active { border-color: #e8674f; background: #ffe3c9; box-shadow: inset 0 0 0 1px #e8674f; }
+.tool-key { position: absolute; left: 4px; top: 1px; font-size: 10px; color: #a08663; }
+.tool-label { font-weight: 700; }
+.tool-sub { font-size: 10px; color: #7a6243; max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-sub:empty { display: none; }
+
+.seed-picker {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 560px;
+  padding: 8px;
+  background: rgba(255, 246, 219, 0.97);
+  border: 2px solid #b98a52;
+  border-radius: 10px;
+}
+.seed-option { padding: 5px 10px; border: 2px solid #d8bd8a; border-radius: 8px; background: #fffaf0; color: inherit; }
+.seed-option.active { border-color: #6fbf4f; background: #e6f6d8; }
+.seed-empty { padding: 2px 6px; }
+
+.plot-info {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  background: rgba(58, 42, 28, 0.9);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.35;
+  border-radius: 6px;
+  white-space: nowrap;
+  text-align: center;
+}
+.plot-info-title { font-weight: 700; color: #ffe9a8; }
+
+.toasts {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.toast {
+  padding: 8px 14px;
+  background: rgba(58, 42, 28, 0.92);
+  color: #fff;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+  max-width: 520px;
+}
+
+.dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(30, 40, 25, 0.45);
+  user-select: text;
+}
+.dialog {
+  width: 560px;
+  max-height: 460px;
+  display: flex;
+  flex-direction: column;
+  background: #fff6db;
+  border: 3px solid #b98a52;
+  border-radius: 14px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+}
+.dialog-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px 6px; }
+.dialog-title { margin: 0; font-size: 18px; color: #8a5a33; }
+.dialog-close { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #e8674f; color: #fff; font-size: 18px; line-height: 1; }
+.dialog-body { padding: 4px 14px 14px; overflow-y: auto; }
+.dialog-note { margin: 4px 0 8px; }
+.dialog-footer { margin-top: 10px; text-align: right; }
+
+.rows { display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #fffaf0; border: 1px solid #e3d3a8; border-radius: 8px; }
+.row.locked { opacity: 0.55; }
+.row-info { flex: 1; min-width: 0; }
+.row-name { font-weight: 700; }
+.row-sub { font-size: 12px; color: #7a6243; }
+.row-price { font-weight: 700; color: #a8710f; white-space: nowrap; }
+.row-actions { display: flex; gap: 6px; }
+
+.btn { padding: 5px 10px; border: 2px solid #b98a52; border-radius: 8px; background: #fff; color: inherit; font-weight: 600; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: #fff3d6; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.primary { background: #6fbf4f; border-color: #4f9a34; color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #62b043; }
+
+.name-form { display: flex; flex-direction: column; gap: 8px; }
+.name-input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 8px; font: inherit; border: 2px solid #b98a52; border-radius: 8px; }
+.form-error { min-height: 18px; color: #c0392b; font-size: 13px; }
+.help-list { margin: 4px 0; padding-left: 20px; line-height: 1.5; }

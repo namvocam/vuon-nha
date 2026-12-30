@@ -67,6 +67,10 @@ export class FarmScene extends Phaser.Scene {
   private busyUntil = 0;
   private walkClock = 0;
   private hovered: number | null = null;
+  /** Cú bấm chuột tới trong lúc nhân vật đang bận; được xử lý ngay khi rảnh. */
+  private pendingClick: { x: number; y: number } | null = null;
+  /** Giao diện HTML chạy trước khi cảnh dựng xong; trước lúc đó mọi API của cảnh không làm gì. */
+  private ready = false;
 
   constructor(private readonly session: Session) {
     super('farm');
@@ -123,6 +127,7 @@ export class FarmScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
     this.refreshNameTag();
     this.refreshPlots();
+    this.ready = true;
   }
 
   // ---------- API cho giao diện ----------
@@ -137,6 +142,7 @@ export class FarmScene extends Phaser.Scene {
 
   /** Ô đất nhân vật đang đứng trên, nếu không thì ô ngay trước mặt. */
   facingPlot(): number | null {
+    if (!this.ready) return null;
     const here = this.playerCell();
     const standing = plotAt(here);
     if (standing !== null) return standing;
@@ -156,6 +162,7 @@ export class FarmScene extends Phaser.Scene {
   }
 
   showFloatingText(text: string, color = '#ffffff'): void {
+    if (!this.ready) return;
     const label = this.add
       .text(this.player.x, this.player.y - PLAYER_H - 22, text, {
         font: 'bold 14px system-ui, "Segoe UI", sans-serif',
@@ -177,6 +184,7 @@ export class FarmScene extends Phaser.Scene {
 
   /** Khóa di chuyển và hành động trong `ms` mili giây (thời gian của một hoạt ảnh). */
   setBusy(ms: number): void {
+    if (!this.ready) return;
     this.busyUntil = this.time.now + ms;
     this.path = [];
     this.arrival = null;
@@ -185,7 +193,7 @@ export class FarmScene extends Phaser.Scene {
   }
 
   isBusy(): boolean {
-    return this.time.now < this.busyUntil;
+    return this.ready && this.time.now < this.busyUntil;
   }
 
   // ---------- vòng lặp ----------
@@ -194,6 +202,12 @@ export class FarmScene extends Phaser.Scene {
     const dt = Math.min(deltaMs, 50) / 1000; // tab bị treo rồi quay lại thì không nhảy vọt
     const blocked = this.isBusy() || this.isInputBlocked();
     let moving = false;
+
+    if (!blocked && this.pendingClick) {
+      const click = this.pendingClick;
+      this.pendingClick = null;
+      this.handlePointer(click.x, click.y);
+    }
 
     if (!blocked) {
       const dx = (this.isDown('right') ? 1 : 0) - (this.isDown('left') ? 1 : 0);
@@ -382,7 +396,7 @@ export class FarmScene extends Phaser.Scene {
   }
 
   private walkTo(target: Cell, arrival: Arrival): void {
-    if (this.isBusy() || this.isInputBlocked()) return;
+    if (!this.ready || this.isBusy() || this.isInputBlocked()) return;
     const goal = isWalkable(target) ? target : nearestWalkable(target, isWalkable);
     if (!goal) return;
     const from = this.playerCell();
@@ -406,7 +420,12 @@ export class FarmScene extends Phaser.Scene {
   }
 
   private handlePointer(x: number, y: number): void {
-    if (this.isBusy() || this.isInputBlocked()) return;
+    if (this.isInputBlocked()) return;
+    if (this.isBusy()) {
+      // Người chơi bấm ô kế tiếp ngay khi vừa làm xong ô này: nhớ lại, đừng bỏ qua.
+      this.pendingClick = { x, y };
+      return;
+    }
     const cell = cellOf(x, y);
     const plot = plotAt(cell);
     if (plot !== null) {
