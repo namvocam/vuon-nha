@@ -21,8 +21,11 @@ trên bảng tin của vườn cùng nhật ký vườn.
   thể được làm sau; phần này không làm nhưng không được chặn đường.
 - Máy chủ theo **hướng 2: hàm chạy theo yêu cầu trên Vercel, kèm Postgres thuê
   ngoài**.
-- Cơ sở dữ liệu là **dự án Supabase mà người dùng đã có**, đang dùng cho dự án
-  `D:\my-project\nextjs-weekly-events`; lấy thông tin kết nối từ đó.
+- Cơ sở dữ liệu là **một dự án Supabase của người dùng**. Ban đầu người dùng
+  chỉ sang dự án `D:\my-project\nextjs-weekly-events`, nhưng dự án Supabase ở đó
+  không còn vào được; người dùng đã đưa thông tin của một dự án Supabase khác
+  (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`,
+  `SUPABASE_JWKS_URL`) và dùng dự án này.
 - Từ phần 1, vẫn giữ: nhiều người chơi theo kiểu sang thăm vườn khi chủ vắng;
   vườn phần 1 không mang sang, ai cũng bắt đầu vườn mới khi có tài khoản.
 
@@ -77,23 +80,19 @@ và không phản đối, nhưng chưa duyệt từng con số.
 - Code hiện có: TypeScript, Phaser, Vite, Vitest. `src/rules` là hàm thuần,
   không phụ thuộc gì ngoài TypeScript chuẩn; phải giữ như vậy.
 - Máy người dùng: Windows 11, có Node.js, npm và Docker.
-- **Supabase dùng chung với dự án khác.** Dự án kia chỉ có `SUPABASE_URL` và
-  `SUPABASE_SECRET_KEY` (trong `.env.local`), kết nối bằng `@supabase/supabase-js`
-  từ phía máy chủ; không có chuỗi kết nối Postgres hay mật khẩu cơ sở dữ liệu.
-  Vì vậy phần này cũng đi qua `supabase-js` với khóa bí mật, không mở kết nối
-  Postgres trực tiếp.
-- Cơ sở dữ liệu đó đã có bảng `public.accounts` và `public.event_progress` cùng
-  hàm `increment_event_spin` của dự án kia. **Không được đụng tới chúng.** Mọi
-  bảng và hàm của game mang tiền tố `vuon_nha_`.
-- Khóa bí mật có toàn quyền trên cơ sở dữ liệu, kể cả dữ liệu của dự án kia. Nó
-  chỉ được nằm trong biến môi trường phía máy chủ, không bao giờ vào gói code
-  gửi cho trình duyệt, không vào git.
-- Lúc viết tài liệu này, tên máy chủ trong `SUPABASE_URL` **không phân giải
-  được** (DNS báo không tồn tại), nghĩa là dự án Supabase đang bị tạm dừng hoặc
-  đã bị xóa. Người dùng phải khôi phục nó trong Supabase Dashboard, hoặc đưa
-  thông tin của một dự án khác, trước khi lớp dữ liệu thật chạy được. Việc xây
-  không bị chặn: mọi thứ trừ bước nối Supabase thật đều chạy với lớp dữ liệu
-  trong bộ nhớ.
+- **Kết nối Supabase:** đã thử ngày 2026-12-30, khóa bí mật đọc được API và
+  dự án **chưa có bảng nào** trong `public`. Người dùng đưa địa chỉ và các khóa,
+  không đưa chuỗi kết nối Postgres hay mật khẩu cơ sở dữ liệu. Vì vậy phần này
+  đi qua `@supabase/supabase-js` với khóa bí mật từ phía máy chủ, không mở kết
+  nối Postgres trực tiếp.
+- Chỉ dùng `SUPABASE_URL` và `SUPABASE_SECRET_KEY`. Khóa công khai và địa chỉ
+  JWKS không cần, vì trình duyệt không nói chuyện thẳng với Supabase và game
+  không dùng Supabase Auth.
+- Mọi bảng và hàm của game mang tiền tố `vuon_nha_`, để sau này dự án Supabase
+  này có dùng chung cho việc khác cũng không đụng nhau.
+- Khóa bí mật có toàn quyền trên cơ sở dữ liệu. Nó chỉ được nằm trong biến môi
+  trường phía máy chủ, không bao giờ vào gói code gửi cho trình duyệt, không
+  vào git, không ghi vào tài liệu.
 - Chạy thử trên máy người dùng: API chạy bằng một trình chạy cục bộ, nối tới
   cùng dự án Supabase đó. Không có cơ sở dữ liệu riêng cho việc thử, nên tài
   khoản tạo lúc thử nằm chung với tài khoản thật; chấp nhận ở giai đoạn này.
@@ -419,8 +418,7 @@ kiến, tên thật mang tiền tố `vuon_nha_` (người xây quyết định 
 | Nhật ký | mã, vườn của ai, ai làm, loại việc, ô, cây, số quả, giờ |
 
 Lược đồ nằm trong một file SQL chạy lại được nhiều lần (`create ... if not
-exists`), người dùng dán vào **Supabase Dashboard > SQL Editor**, giống cách dự
-án kia đang làm. Mọi bảng bật RLS và không có chính sách nào, các hàm RPC chỉ
+exists`), người dùng dán vào **Supabase Dashboard > SQL Editor**. Mọi bảng bật RLS và không có chính sách nào, các hàm RPC chỉ
 cấp quyền cho `service_role`, để khóa công khai không đọc ghi được gì. Tài khoản
 và phiên đăng nhập là của game tự quản lý trong các bảng này; không dùng
 Supabase Auth.
@@ -444,9 +442,8 @@ nhận vườn từ máy chủ. Cảnh vườn nhận thêm một chế độ "�
 
 ### Chạy trên máy và đưa lên mạng
 
-- **Trên máy:** chép `SUPABASE_URL` và `SUPABASE_SECRET_KEY` từ
-  `D:\my-project\nextjs-weekly-events\.env.local` sang `.env.local` của dự án
-  này; dán file SQL vào SQL Editor một lần; `npm run dev` chạy cả trang và API
+- **Trên máy:** đặt `SUPABASE_URL` và `SUPABASE_SECRET_KEY` người dùng đã đưa
+  vào `.env.local` của dự án này; dán file SQL vào SQL Editor một lần; `npm run dev` chạy cả trang và API
   (Vite chuyển tiếp `/api` sang trình chạy API cục bộ).
 - Có thêm chế độ chạy API với lớp dữ liệu trong bộ nhớ (một biến môi trường),
   để chơi thử được khi chưa có Supabase; dữ liệu mất khi tắt.
@@ -468,7 +465,7 @@ nhận vườn từ máy chủ. Cảnh vườn nhận thêm một chế độ "�
 - Lớp dữ liệu Supabase: một bộ kiểm thử chạy với dự án Supabase thật, gồm cả
   trường hợp hai lệnh trộm cùng lúc trên một ô không vượt trần. Bộ này chạy
   bằng lệnh riêng, chỉ tạo và dọn các tài khoản thử có tên bắt đầu bằng một
-  tiền tố riêng, không đụng bảng của dự án kia. `npm test` không cần mạng.
+  tiền tố riêng. `npm test` không cần mạng.
 - `net`: hàng đợi lệnh giữ thứ tự, lấy vườn máy chủ khi rỗng, xử lý bị từ chối.
 - `game`: chơi thử trong trình duyệt với **hai tài khoản** trọn vòng: đăng ký,
   kết bạn, sang thăm, giúp, trộm, viết lời nhắn, chủ vườn thấy thông báo, đọc,
