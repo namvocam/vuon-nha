@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Session } from '../../src/game/session';
 import type { SessionEvent } from '../../src/game/session';
 import type { FarmState } from '../../src/rules';
-import { MemoryRepository } from '../../src/storage/repository';
+import { MemoryRepository, openRepository } from '../../src/storage/repository';
 import type { FarmRepository, LoadResult } from '../../src/storage/repository';
 
 const clock = () => 5_000;
@@ -93,4 +93,11 @@ test.each([1.5, -3, 2 ** 40, Number.NaN, Number.POSITIVE_INFINITY])('nextSeed lu
   expect(Number.isInteger(seed)).toBe(true);
   expect(seed).toBeGreaterThanOrEqual(0);
   expect(seed).toBeLessThanOrEqual(2 ** 32 - 1);
+});
+
+test('localStorage bị chặn hẳn: người chơi được cảnh báo ngay ở lệnh đầu tiên', () => {
+  const s = new Session(openRepository(() => { throw new Error('SecurityError'); }), clock, rnd);
+  const events = listen(s);
+  expect(s.dispatch({ type: 'rename', name: 'An' })).toBe(true);
+  expect(events).toContainEqual({ type: 'saveFailed' });
 });

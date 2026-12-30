@@ -9,24 +9,14 @@ import { mountHud } from './game/ui/hud';
 import { mountPlotInfo } from './game/ui/plotInfo';
 import { mountToolbar } from './game/ui/toolbar';
 import './game/ui/ui.css';
-import { LocalStorageRepository, MemoryRepository } from './storage/repository';
-import type { FarmRepository } from './storage/repository';
+import { openRepository } from './storage/repository';
 
 /** Thời gian nhân vật "bận" sau mỗi hành động, để mỗi lần bấm chỉ thành một lệnh. */
 const ACTION_MS = 350;
 
-function openRepository(): FarmRepository {
-  try {
-    return new LocalStorageRepository(window.localStorage);
-  } catch {
-    // Trình duyệt chặn hẳn localStorage: vẫn chơi được, chỉ là không lưu.
-    return new MemoryRepository();
-  }
-}
-
 document.title = GAME_TITLE;
 
-const session = new Session(openRepository(), Date.now, () => Math.floor(Math.random() * 2 ** 32));
+const session = new Session(openRepository(() => window.localStorage), Date.now, () => Math.floor(Math.random() * 2 ** 32));
 const scene = new FarmScene(session);
 
 const game = new Phaser.Game({

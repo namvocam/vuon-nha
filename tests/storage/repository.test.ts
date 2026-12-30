@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { newFarm } from '../../src/rules';
-import { LocalStorageRepository, MemoryRepository, SAVE_KEY } from '../../src/storage/repository';
+import { LocalStorageRepository, MemoryRepository, SAVE_KEY, openRepository } from '../../src/storage/repository';
 
 class FakeStorage implements Storage {
   map = new Map<string, string>();
@@ -68,4 +68,19 @@ test('MemoryRepository lưu rồi đọc lại, không dính tham chiếu', () =
   s.gold = 0;
   const loaded = repo.load(1);
   expect(loaded.kind === 'ok' && loaded.state.gold).toBe(500);
+});
+
+describe('openRepository', () => {
+  test('trình duyệt chặn hẳn localStorage: vẫn có kho, và save báo không lưu được', () => {
+    const repo = openRepository(() => { throw new Error('SecurityError'); });
+    expect(repo.load(1)).toEqual({ kind: 'none' });
+    expect(repo.save(newFarm('An'))).toBe(false);
+  });
+
+  test('localStorage dùng được: lưu thật', () => {
+    const st = new FakeStorage();
+    const repo = openRepository(() => st);
+    expect(repo.save(newFarm('An'))).toBe(true);
+    expect(st.getItem(SAVE_KEY)).not.toBeNull();
+  });
 });

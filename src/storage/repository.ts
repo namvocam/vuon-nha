@@ -69,3 +69,26 @@ export class MemoryRepository implements FarmRepository {
     return true;
   }
 }
+
+/** Dùng khi trình duyệt chặn hẳn bộ nhớ: không đọc được gì và `save` luôn báo thất bại, để người chơi được cảnh báo. */
+class NoStorageRepository implements FarmRepository {
+  load(_now: number): LoadResult {
+    return { kind: 'none' };
+  }
+
+  save(_state: FarmState): boolean {
+    return false;
+  }
+}
+
+/**
+ * Mở kho lưu của trình duyệt. `getStorage` thường là `() => window.localStorage`;
+ * một số trình duyệt ném lỗi ngay khi đọc thuộc tính đó (chặn dữ liệu trang, iframe bị cô lập).
+ */
+export function openRepository(getStorage: () => Storage): FarmRepository {
+  try {
+    return new LocalStorageRepository(getStorage());
+  } catch {
+    return new NoStorageRepository();
+  }
+}
