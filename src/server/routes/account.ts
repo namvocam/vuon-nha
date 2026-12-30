@@ -1,0 +1,72 @@
+import { newFarm, normalizeName } from '../../rules';
+import type { MeResponse, Notices } from '../../shared/api';
+import {
+  LOCK_MS, MAX_FAILED_LOGINS, SESSION_MS, clearSessionCookie, hashPassword, hashToken, isValidPassword,
+  normalizeUsername, sessionCookie, verifyPassword,
+} from '../auth';
+import { HttpError, json, readJson, requireUser } from '../http';
+import type { Ctx, Route } from '../http';
+import type { UserRow } from '../store';
+
+const NO_NOTICES: Notices = { requests: 0, messages: 0, helps: 0, steals: 0 };
+
+export async function meBody(ctx: Ctx, user: UserRow): Promise<Omit<MeResponse, 'now'>> {
+  const farm = await ctx.deps.store.getFarm(user.id);
+  if (!farm) throw new HttpError(500, 'server_error');
+  return { user: { id: user.id, username: user.username }, farm: farm.state, rev: farm.rev, notices: NO_NOTICES };
+}
+
+/** Mở phiên mới và trả câu trả lời kèm cookie. */
+async function startSession(ctx: Ctx, user: UserRow): Promise<Response> {
+  const token = ctx.deps.randomToken();
+  await ctx.deps.store.createSession(hashToken(token), user.id, ctx.now + SESSION_MS);
+  return json(ctx, await meBody(ctx, user), { headers: { 'set-cookie': sessionCookie(token, ctx.deps.secureCookies) } });
+}
+
+async function register(ctx: Ctx): Promise<Response> {
+  const body = await readJson(ctx);
+  const username = normalizeUsername(body.username);
+  if (!username) throw new HttpError(400, 'bad_username');
+  if (!isValidPassword(body.password)) throw new HttpError(400, 'bad_password');
+  const displayName = normalizeName(body.displayName);
+  if (!displayName) throw new HttpError(400, 'bad_name');
+  const user = await ctx.deps.store.createUser(username, await hashPassword(body.password), newFarm(displayName), ctx.now);
+  if (!user) throw new HttpError(409, 'username_taken');
+  return startSession(ctx, user);
+}
+
+async function login(ctx: Ctx): Promise<Response> {
+  const body = await readJson(ctx);
+  const username = normalizeUsername(body.username);
+  const password = typeof body.password === 'string' ? body.password : '';
+  const user = username ? await ctx.deps.store.getUserByUsername(username) : null;
+  // Tên không tồn tại và sai mật khẩu trả cùng một lỗi, để không lộ tên nào đã đăng ký.
+  if (!user) throw new HttpError(401, 'bad_credentials');
+  if (ctx.now < user.lockedUntil) throw new HttpError(429, 'locked');
+  if (!(await verifyPassword(password, user.passwordHash))) {
+    const failed = user.failedLogins + 1;
+    await ctx.deps.store.updateUser(
+      user.id,
+      failed >= MAX_FAILED_LOGINS ? { failedLogins: 0, lockedUntil: ctx.now + LOCK_MS } : { failedLogins: failed },
+    );
+    throw new HttpError(401, 'bad_credentials');
+  }
+  if (user.failedLogins !== 0) await ctx.deps.store.updateUser(user.id, { failedLogins: 0 });
+  return startSession(ctx, user);
+}
+
+async function logout(ctx: Ctx): Promise<Response> {
+  if (ctx.tokenHash) await ctx.deps.store.deleteSession(ctx.tokenHash);
+  return json(ctx, {}, { headers: { 'set-cookie': clearSessionCookie(ctx.deps.secureCookies) } });
+}
+
+async function me(ctx: Ctx): Promise<Response> {
+  return json(ctx, await meBody(ctx, requireUser(ctx)));
+}
+
+export const accountRoutes: Route[] = [
+  { method: 'POST', pattern: '/api/register', handler: register },
+  { method: 'POST', pattern: '/api/login', handler: login },
+  { method: 'POST', pattern: '/api/logout', handler: logout },
+  { method: 'GET', pattern: '/api/me', handler: me },
+];
