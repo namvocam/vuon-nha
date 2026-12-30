@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PLOT_COUNT, levelForXp, plotUnlockCost, plotUnlockLevel, plotView } from '../../rules';
 import type { IncidentKind, PlotView } from '../../rules';
-import { PLAYER_H, playerFrame, registerMissingAsPlaceholders } from '../assets';
+import { PLAYER_H, playerFrame, preloadAssets, registerMissingAsPlaceholders } from '../assets';
 import type { AssetKey, Facing } from '../assets';
 import {
   BARN_DOOR, COLS, MAP, ROWS, SPAWN, STALL_FRONT, TILE,
@@ -74,6 +74,10 @@ export class FarmScene extends Phaser.Scene {
 
   constructor(private readonly session: Session) {
     super('farm');
+  }
+
+  preload(): void {
+    preloadAssets(this);
   }
 
   create(): void {

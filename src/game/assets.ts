@@ -458,6 +458,19 @@ function drawDog(step: 0 | 1): Draw {
 
 // ---------- đăng ký ----------
 
+/**
+ * File hình thay cho hình vẽ bằng code: tên hình → đường dẫn trong `public/`.
+ * Để trống nghĩa là mọi hình đều vẽ bằng code. Chỉ dùng cho hình một khung;
+ * `player` và `dog` có nhiều khung nên cần nạp riêng nếu muốn thay.
+ * Mỗi file thêm vào đây phải được ghi nguồn và giấy phép trong CREDITS.md.
+ */
+export const ASSET_FILES: Partial<Record<Exclude<AssetKey, 'player' | 'dog'>, string>> = {};
+
+/** Gọi trong `preload()` của cảnh: nạp các file khai báo trong `ASSET_FILES`. */
+export function preloadAssets(scene: Phaser.Scene): void {
+  for (const [key, url] of Object.entries(ASSET_FILES)) scene.load.image(key, url);
+}
+
 /** Vẽ một texture bằng canvas nếu chưa có texture nào mang tên đó. Trả về texture mới tạo, nếu có. */
 function make(scene: Phaser.Scene, key: string, w: number, h: number, draw: Draw): Phaser.Textures.CanvasTexture | null {
   if (scene.textures.exists(key)) return null;
