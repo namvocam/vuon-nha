@@ -64,3 +64,11 @@ export async function signup(t: TestApp, username: string, displayName?: string)
   c.userId = r.body.user.id;
   return c;
 }
+
+/** Sửa thẳng vườn của một người trong kho (bỏ qua luật), để dựng tình huống. */
+export async function editFarm(
+  t: TestApp, userId: string, edit: (s: import('../../src/rules').FarmState) => import('../../src/rules').FarmState,
+): Promise<void> {
+  const row = (await t.store.getFarm(userId))!;
+  if (!(await t.store.saveFarm(userId, edit(row.state), row.rev, row.lastCmdId))) throw new Error('không ghi được vườn');
+}

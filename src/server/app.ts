@@ -2,11 +2,12 @@ import { SESSION_MS, hashToken, readSessionToken } from './auth';
 import { HttpError, json, matchPath } from './http';
 import type { AppDeps, Ctx, Route } from './http';
 import { accountRoutes } from './routes/account';
+import { farmRoutes } from './routes/farm';
 
 export type { AppDeps } from './http';
 
 const DAY_MS = 24 * 3_600_000;
-const ROUTES: Route[] = [...accountRoutes];
+const ROUTES: Route[] = [...accountRoutes, ...farmRoutes];
 
 /** Tìm người dùng của phiên trong cookie; gia hạn phiên nếu đã dùng được hơn một ngày. */
 async function attachUser(ctx: Ctx): Promise<void> {

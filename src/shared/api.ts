@@ -24,3 +24,23 @@ export interface ErrorResponse {
   now: number;
   error: string;
 }
+
+/** `id` do trình duyệt sinh cho mỗi lệnh; gửi lại cùng `id` thì máy chủ không áp lần hai. */
+export interface CommandRequest {
+  id: string;
+  cmd: import('../rules').Command;
+}
+
+export type CommandResponse =
+  | { now: number; ok: true; farm: FarmState; rev: number; events: import('../rules').GameEvent[] }
+  | { now: number; ok: false; reason: import('../rules').RejectReason; farm: FarmState; rev: number };
+
+export interface PollResponse {
+  now: number;
+  farm: FarmState;
+  rev: number;
+  notices: Notices;
+}
+
+/** Phần thân của một câu trả lời khi chưa gắn `now` (máy chủ tự thêm). Giữ nguyên được kiểu hợp. */
+export type Body<T> = T extends unknown ? Omit<T, 'now'> : never;

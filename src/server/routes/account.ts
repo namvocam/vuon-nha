@@ -8,12 +8,15 @@ import { HttpError, json, readJson, requireUser } from '../http';
 import type { Ctx, Route } from '../http';
 import type { UserRow } from '../store';
 
-const NO_NOTICES: Notices = { requests: 0, messages: 0, helps: 0, steals: 0 };
+/** Số việc mới của một người. (Tính thật ở routes/board.ts; đây là điểm nối chung cho me và poll.) */
+export async function noticesFor(_ctx: Ctx, _user: UserRow): Promise<Notices> {
+  return { requests: 0, messages: 0, helps: 0, steals: 0 };
+}
 
 export async function meBody(ctx: Ctx, user: UserRow): Promise<Omit<MeResponse, 'now'>> {
   const farm = await ctx.deps.store.getFarm(user.id);
   if (!farm) throw new HttpError(500, 'server_error');
-  return { user: { id: user.id, username: user.username }, farm: farm.state, rev: farm.rev, notices: NO_NOTICES };
+  return { user: { id: user.id, username: user.username }, farm: farm.state, rev: farm.rev, notices: await noticesFor(ctx, user) };
 }
 
 /** Mở phiên mới và trả câu trả lời kèm cookie. */
