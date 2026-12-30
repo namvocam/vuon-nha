@@ -77,3 +77,18 @@ export interface FriendRequestResponse {
   now: number;
   status: 'pending' | 'friends';
 }
+
+export interface VisitResponse {
+  now: number;
+  owner: { id: string; username: string };
+  farm: import('../rules').VisitFarm;
+}
+
+/** `me` là vườn của chính khách sau thao tác. */
+export type HelpResponse =
+  | { now: number; ok: true; farm: import('../rules').VisitFarm; xpGranted: boolean; me: { farm: FarmState; rev: number }; events: import('../rules').GameEvent[] }
+  | { now: number; ok: false; reason: import('../rules').RejectReason; farm: import('../rules').VisitFarm };
+
+export type StealResponse =
+  | { now: number; ok: true; farm: import('../rules').VisitFarm; cropId: import('../rules').CropId; qty: number; me: { farm: FarmState; rev: number } }
+  | { now: number; ok: false; reason: import('../rules').RejectReason; farm: import('../rules').VisitFarm };

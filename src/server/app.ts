@@ -4,11 +4,12 @@ import type { AppDeps, Ctx, Route } from './http';
 import { accountRoutes } from './routes/account';
 import { farmRoutes } from './routes/farm';
 import { friendRoutes } from './routes/friends';
+import { visitRoutes } from './routes/visit';
 
 export type { AppDeps } from './http';
 
 const DAY_MS = 24 * 3_600_000;
-const ROUTES: Route[] = [...accountRoutes, ...farmRoutes, ...friendRoutes];
+const ROUTES: Route[] = [...accountRoutes, ...farmRoutes, ...friendRoutes, ...visitRoutes];
 
 /** Tìm người dùng của phiên trong cookie; gia hạn phiên nếu đã dùng được hơn một ngày. */
 async function attachUser(ctx: Ctx): Promise<void> {
