@@ -7,9 +7,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:supabase": "vitest run --config vitest.integration.config.ts",
+    "build:api": "vite build --config vite.api.config.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "phaser": "^4.3.0"
   },
   "devDependencies": {
