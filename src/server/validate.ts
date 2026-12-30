@@ -37,3 +37,14 @@ export function parseCommand(raw: unknown): Command | null {
       return null;
   }
 }
+
+export const MAX_MESSAGE_CHARS = 200;
+
+/** Lời nhắn hợp lệ sau khi cắt khoảng trắng đầu cuối: 1–200 ký tự, không xuống dòng. Sai → null. */
+export function normalizeMessage(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (/[\r\n]/.test(text)) return null;
+  const chars = [...text].length;
+  return chars >= 1 && chars <= MAX_MESSAGE_CHARS ? text : null;
+}

@@ -8,9 +8,15 @@ import { HttpError, json, readJson, requireUser } from '../http';
 import type { Ctx, Route } from '../http';
 import type { UserRow } from '../store';
 
-/** Số việc mới của một người. (Tính thật ở routes/board.ts; đây là điểm nối chung cho me và poll.) */
-export async function noticesFor(_ctx: Ctx, _user: UserRow): Promise<Notices> {
-  return { requests: 0, messages: 0, helps: 0, steals: 0 };
+/** Số việc mới của một người kể từ lần cuối họ mở bảng tin và nhật ký. Dùng cho cả me và poll. */
+export async function noticesFor(ctx: Ctx, user: UserRow): Promise<Notices> {
+  const { store } = ctx.deps;
+  const [incoming, messages, log] = await Promise.all([
+    store.listIncomingIds(user.id),
+    store.countMessagesSince(user.id, user.boardSeenAt, user.id),
+    store.countLogSince(user.id, user.logSeenAt),
+  ]);
+  return { requests: incoming.length, messages, helps: log.help, steals: log.steal };
 }
 
 export async function meBody(ctx: Ctx, user: UserRow): Promise<Omit<MeResponse, 'now'>> {

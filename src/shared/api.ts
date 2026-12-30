@@ -92,3 +92,34 @@ export type HelpResponse =
 export type StealResponse =
   | { now: number; ok: true; farm: import('../rules').VisitFarm; cropId: import('../rules').CropId; qty: number; me: { farm: FarmState; rev: number } }
   | { now: number; ok: false; reason: import('../rules').RejectReason; farm: import('../rules').VisitFarm };
+
+export interface BoardMessage {
+  id: string;
+  authorId: string;
+  /** Tên hiển thị hiện tại của người viết. */
+  authorName: string;
+  text: string;
+  at: number;
+  canDelete: boolean;
+}
+
+export interface BoardResponse {
+  now: number;
+  messages: BoardMessage[];
+}
+
+export interface LogEntry {
+  id: string;
+  actorName: string;
+  kind: 'help' | 'steal';
+  plot: number;
+  cropId: import('../rules').CropId;
+  qty: number;
+  incident: import('../rules').IncidentKind | null;
+  at: number;
+}
+
+export interface LogResponse {
+  now: number;
+  entries: LogEntry[];
+}
