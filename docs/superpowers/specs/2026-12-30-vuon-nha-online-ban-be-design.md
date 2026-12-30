@@ -21,6 +21,8 @@ trên bảng tin của vườn cùng nhật ký vườn.
   thể được làm sau; phần này không làm nhưng không được chặn đường.
 - Máy chủ theo **hướng 2: hàm chạy theo yêu cầu trên Vercel, kèm Postgres thuê
   ngoài**.
+- Cơ sở dữ liệu là **dự án Supabase mà người dùng đã có**, đang dùng cho dự án
+  `D:\my-project\nextjs-weekly-events`; lấy thông tin kết nối từ đó.
 - Từ phần 1, vẫn giữ: nhiều người chơi theo kiểu sang thăm vườn khi chủ vắng;
   vườn phần 1 không mang sang, ai cũng bắt đầu vườn mới khi có tài khoản.
 
@@ -75,13 +77,31 @@ và không phản đối, nhưng chưa duyệt từng con số.
 - Code hiện có: TypeScript, Phaser, Vite, Vitest. `src/rules` là hàm thuần,
   không phụ thuộc gì ngoài TypeScript chuẩn; phải giữ như vậy.
 - Máy người dùng: Windows 11, có Node.js, npm và Docker.
-- Chạy và chơi thử được **hoàn toàn trên máy người dùng** mà không cần tài
-  khoản Vercel hay Neon: Postgres chạy bằng Docker, API chạy bằng một trình
-  chạy cục bộ.
-- Đưa lên mạng: Vercel (trang tĩnh và hàm API cùng một tên miền) và một
-  Postgres thuê ngoài gói miễn phí. Việc tạo tài khoản, tạo cơ sở dữ liệu và
-  bấm deploy là việc của người dùng; người xây viết hướng dẫn từng bước trong
-  README và làm cho cấu hình sẵn sàng, không tự deploy.
+- **Supabase dùng chung với dự án khác.** Dự án kia chỉ có `SUPABASE_URL` và
+  `SUPABASE_SECRET_KEY` (trong `.env.local`), kết nối bằng `@supabase/supabase-js`
+  từ phía máy chủ; không có chuỗi kết nối Postgres hay mật khẩu cơ sở dữ liệu.
+  Vì vậy phần này cũng đi qua `supabase-js` với khóa bí mật, không mở kết nối
+  Postgres trực tiếp.
+- Cơ sở dữ liệu đó đã có bảng `public.accounts` và `public.event_progress` cùng
+  hàm `increment_event_spin` của dự án kia. **Không được đụng tới chúng.** Mọi
+  bảng và hàm của game mang tiền tố `vuon_nha_`.
+- Khóa bí mật có toàn quyền trên cơ sở dữ liệu, kể cả dữ liệu của dự án kia. Nó
+  chỉ được nằm trong biến môi trường phía máy chủ, không bao giờ vào gói code
+  gửi cho trình duyệt, không vào git.
+- Lúc viết tài liệu này, tên máy chủ trong `SUPABASE_URL` **không phân giải
+  được** (DNS báo không tồn tại), nghĩa là dự án Supabase đang bị tạm dừng hoặc
+  đã bị xóa. Người dùng phải khôi phục nó trong Supabase Dashboard, hoặc đưa
+  thông tin của một dự án khác, trước khi lớp dữ liệu thật chạy được. Việc xây
+  không bị chặn: mọi thứ trừ bước nối Supabase thật đều chạy với lớp dữ liệu
+  trong bộ nhớ.
+- Chạy thử trên máy người dùng: API chạy bằng một trình chạy cục bộ, nối tới
+  cùng dự án Supabase đó. Không có cơ sở dữ liệu riêng cho việc thử, nên tài
+  khoản tạo lúc thử nằm chung với tài khoản thật; chấp nhận ở giai đoạn này.
+  Không cần Docker.
+- Đưa lên mạng: Vercel (trang tĩnh và hàm API cùng một tên miền). Việc tạo tài
+  khoản Vercel, đặt biến môi trường và bấm deploy là việc của người dùng; người
+  xây viết hướng dẫn từng bước trong README và làm cho cấu hình sẵn sàng, không
+  tự deploy.
 - Gói miễn phí của Vercel giới hạn số hàm trong một lần deploy và thời gian
   chạy mỗi hàm; người xây phải kiểm tra con số hiện hành trên trang của Vercel.
   Để an toàn, toàn bộ API đi qua **một hàm duy nhất** tự phân đường bên trong.
@@ -165,9 +185,13 @@ vườn bạn (trộm, giúp), vì ở đó kết quả phụ thuộc vào ngư�
 - Trình duyệt gửi `Command`; máy chủ nạp vườn, gọi `applyCommand(state, cmd,
   giờ máy chủ)`, lưu, trả về vườn mới, các sự kiện và giờ máy chủ.
 - Lệnh `sow`: máy chủ **bỏ số ngẫu nhiên trình duyệt gửi, tự sinh số của mình**.
-- Mỗi lần đổi một vườn phải nguyên tử (khóa dòng trong giao dịch, hoặc so số
-  phiên bản rồi thử lại). Thao tác đụng hai vườn (trộm) nằm trong một giao
-  dịch, khóa theo thứ tự cố định để không kẹt nhau.
+- Mỗi lần đổi một vườn phải nguyên tử. Vì đi qua `supabase-js` nên không có
+  giao dịch nhiều bước từ phía Node: ghi một vườn bằng một lệnh cập nhật có
+  điều kiện "số phiên bản vẫn là N", không khớp thì nạp lại và thử lại. Thao
+  tác đụng hai vườn (trộm) ghi cả hai trong **một hàm Postgres** gọi qua RPC,
+  hàm đó kiểm tra số phiên bản của cả hai vườn và ghi nhật ký trong cùng một
+  giao dịch. Luật chơi vẫn chạy bằng TypeScript; hàm SQL chỉ ghi kết quả đã
+  tính, không chứa luật.
 - `FarmState` lên `version: 2` vì có thêm trường cho việc trộm (xem dưới). Dữ
   liệu `version: 1` chỉ tồn tại trong `localStorage` phần 1 và không được nạp.
 
@@ -382,7 +406,8 @@ Không gửi vàng, túi hạt, kho, danh sách mã tài khoản đã trộm.
 
 ### Dữ liệu
 
-Postgres. Các bảng dự kiến (người xây quyết định cột và chỉ mục):
+Postgres của Supabase, truy cập qua `supabase-js` bằng khóa bí mật. Các bảng dự
+kiến, tên thật mang tiền tố `vuon_nha_` (người xây quyết định cột và chỉ mục):
 
 | Bảng | Chứa |
 |---|---|
@@ -393,15 +418,20 @@ Postgres. Các bảng dự kiến (người xây quyết định cột và chỉ
 | Lời nhắn | mã, vườn của ai, người viết, nội dung, giờ |
 | Nhật ký | mã, vườn của ai, ai làm, loại việc, ô, cây, số quả, giờ |
 
-Lược đồ tạo bằng các file SQL đánh số, chạy bằng một lệnh npm; cùng lệnh đó
-dùng cho Postgres trong Docker và Postgres thuê ngoài.
+Lược đồ nằm trong một file SQL chạy lại được nhiều lần (`create ... if not
+exists`), người dùng dán vào **Supabase Dashboard > SQL Editor**, giống cách dự
+án kia đang làm. Mọi bảng bật RLS và không có chính sách nào, các hàm RPC chỉ
+cấp quyền cho `service_role`, để khóa công khai không đọc ghi được gì. Tài khoản
+và phiên đăng nhập là của game tự quản lý trong các bảng này; không dùng
+Supabase Auth.
 
 ### Cấu trúc code
 
 | Phần | Chứa gì | Được phụ thuộc vào |
 |---|---|---|
 | `src/rules` | Như phần 1, thêm luật giúp và trộm | Không gì ngoài TypeScript chuẩn |
-| `src/server` | Xử lý yêu cầu (hàm `Request` → `Response`), xác thực, phân quyền bạn bè, giới hạn tần suất, giao diện lớp dữ liệu, bản Postgres và bản trong bộ nhớ | `rules`, thư viện Postgres |
+| `src/server` | Xử lý yêu cầu (hàm `Request` → `Response`), xác thực, phân quyền bạn bè, giới hạn tần suất, giao diện lớp dữ liệu, bản Supabase và bản trong bộ nhớ | `rules`, `@supabase/supabase-js` |
+| `supabase/` | File SQL tạo bảng và hàm | — |
 | `api/` | Điểm vào cho Vercel: một hàm duy nhất gọi sang `src/server` | `src/server` |
 | `src/net` | Phía trình duyệt: gọi API, hàng đợi lệnh, độ lệch giờ, hỏi thông báo | `rules` |
 | `src/game` | Như phần 1, thêm màn hình đăng nhập, bảng Bạn bè, chế độ thăm vườn, bảng tin, nhật ký | `rules`, `net`, Phaser |
@@ -414,15 +444,16 @@ nhận vườn từ máy chủ. Cảnh vườn nhận thêm một chế độ "�
 
 ### Chạy trên máy và đưa lên mạng
 
-- **Trên máy:** `docker compose up` bật Postgres; một lệnh npm tạo lược đồ;
-  `npm run dev` chạy cả trang và API (Vite chuyển tiếp `/api` sang trình chạy
-  API cục bộ). Không cần tài khoản dịch vụ nào.
-- **Trên mạng:** README có hướng dẫn từng bước: tạo Postgres thuê ngoài (Neon
-  là lựa chọn mặc định của Claude; Supabase cũng được vì chỉ dùng Postgres
-  thuần), đặt chuỗi kết nối và các biến môi trường trên Vercel, chạy lệnh tạo
-  lược đồ, deploy.
-- Bí mật (chuỗi kết nối) chỉ nằm trong biến môi trường; có file mẫu
-  `.env.example`, file `.env` thật nằm trong `.gitignore`.
+- **Trên máy:** chép `SUPABASE_URL` và `SUPABASE_SECRET_KEY` từ
+  `D:\my-project\nextjs-weekly-events\.env.local` sang `.env.local` của dự án
+  này; dán file SQL vào SQL Editor một lần; `npm run dev` chạy cả trang và API
+  (Vite chuyển tiếp `/api` sang trình chạy API cục bộ).
+- Có thêm chế độ chạy API với lớp dữ liệu trong bộ nhớ (một biến môi trường),
+  để chơi thử được khi chưa có Supabase; dữ liệu mất khi tắt.
+- **Trên mạng:** README có hướng dẫn từng bước: đặt hai biến môi trường trên
+  Vercel, deploy.
+- Bí mật chỉ nằm trong biến môi trường; có file mẫu `.env.example`; `.env` và
+  `.env.local` được thêm vào `.gitignore` (hiện chưa có).
 
 ### Kiểm thử
 
@@ -434,9 +465,10 @@ nhận vườn từ máy chủ. Cảnh vườn nhận thêm một chế độ "�
   và bảng tin, lời mời hai chiều, trần bạn bè, số ngẫu nhiên của trình duyệt bị
   bỏ, trần kinh nghiệm giúp theo ngày, giới hạn gửi lời nhắn, quyền xóa, lời
   nhắn chứa thẻ HTML được trả về nguyên văn dạng chữ.
-- Lớp dữ liệu Postgres: một bộ kiểm thử chạy với Postgres trong Docker, gồm cả
+- Lớp dữ liệu Supabase: một bộ kiểm thử chạy với dự án Supabase thật, gồm cả
   trường hợp hai lệnh trộm cùng lúc trên một ô không vượt trần. Bộ này chạy
-  bằng lệnh riêng để `npm test` không đòi Docker.
+  bằng lệnh riêng, chỉ tạo và dọn các tài khoản thử có tên bắt đầu bằng một
+  tiền tố riêng, không đụng bảng của dự án kia. `npm test` không cần mạng.
 - `net`: hàng đợi lệnh giữ thứ tự, lấy vườn máy chủ khi rỗng, xử lý bị từ chối.
 - `game`: chơi thử trong trình duyệt với **hai tài khoản** trọn vòng: đăng ký,
   kết bạn, sang thăm, giúp, trộm, viết lời nhắn, chủ vườn thấy thông báo, đọc,
@@ -444,9 +476,9 @@ nhận vườn từ máy chủ. Cảnh vườn nhận thêm một chế độ "�
 
 ## Để người xây quyết định
 
-- Thư viện Postgres, thư viện băm mật khẩu, cách chạy API cục bộ, cách phân
-  đường trong hàm duy nhất.
-- Khóa dòng hay so số phiên bản để giữ nguyên tử.
+- Thư viện băm mật khẩu, cách chạy API cục bộ, cách phân đường trong hàm duy
+  nhất.
+- Việc nào ghi bằng lệnh cập nhật có điều kiện, việc nào cần hàm RPC.
 - Tên đường dẫn API, tên bảng, cột, chỉ mục, tên file và lớp.
 - Vị trí bảng tin trên bản đồ, hình của nó (CC0 hoặc tạo bằng code, ghi vào
   `CREDITS.md`), bố cục chi tiết các hộp thoại.
