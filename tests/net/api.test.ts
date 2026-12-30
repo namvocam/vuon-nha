@@ -39,7 +39,7 @@ test('post không có thân vẫn gửi object rỗng', async () => {
 test('mã lỗi của máy chủ thành ApiError, vẫn đồng bộ giờ', async () => {
   const seen: number[] = [];
   const api = new Api(fakeFetch(() => jsonRes({ now: 9, error: 'not_friend' }, 403)).fn, (n) => seen.push(n));
-  const err = await api.get('/api/farms/u1').catch((e) => e);
+  const err: any = await api.get("/api/farms/u1").catch((e) => e);
   expect(err).toBeInstanceOf(ApiError);
   expect(err).toMatchObject({ status: 403, code: 'not_friend' });
   expect(seen).toEqual([9]);
@@ -52,7 +52,7 @@ test('trả lời lỗi không phải JSON', async () => {
 
 test('trả lời 200 nhưng không phải JSON coi như lỗi máy chủ', async () => {
   const api = new Api(fakeFetch(() => new Response('<html>index</html>', { status: 200 })).fn, () => {});
-  const err = await api.get('/api/me').catch((e) => e);
+  const err: any = await api.get("/api/me").catch((e) => e);
   expect(err).toBeInstanceOf(ApiError);
   expect(err.status).toBe(502);
 });

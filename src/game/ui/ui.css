@@ -223,3 +223,56 @@ html, body {
 .name-input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 8px; font: inherit; border: 2px solid #b98a52; border-radius: 8px; }
 .form-error { min-height: 18px; color: #c0392b; font-size: 13px; }
 .help-list { margin: 4px 0; padding-left: 20px; line-height: 1.5; }
+
+/* ---------- đăng nhập, mất kết nối ---------- */
+.auth-screen, .offline-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  user-select: text;
+}
+.auth-screen { background: linear-gradient(#9fd8f0 0%, #9fd8f0 38%, #7cc260 38%, #6ab350 100%); }
+.offline-overlay { background: rgba(30, 40, 25, 0.6); z-index: 20; }
+.auth-panel { width: 380px; max-height: 500px; padding: 14px 18px 16px; box-sizing: border-box; }
+.offline-panel { width: 360px; padding: 16px 18px; box-sizing: border-box; text-align: center; }
+.auth-title { margin: 0 0 8px; font-size: 26px; text-align: center; color: #4f9a34; }
+.auth-field { display: block; }
+.auth-label { font-weight: 600; }
+.auth-warning { margin: 0; padding: 6px 8px; font-size: 12px; background: #ffe9c9; border-radius: 6px; color: #8a4b12; }
+.connect-note { padding: 10px 16px; background: rgba(255, 246, 219, 0.94); border-radius: 10px; font-weight: 600; }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.tab { flex: 1; padding: 6px 8px; border: 2px solid #d8bd8a; border-radius: 8px; background: #fffaf0; color: inherit; font-weight: 600; }
+.tab.active { border-color: #6fbf4f; background: #e6f6d8; }
+
+.hud-actions { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; align-items: center; pointer-events: auto; }
+.hud-actions .hud-help { position: static; }
+.hud-btn {
+  position: relative;
+  height: 32px;
+  padding: 0 12px;
+  border: 2px solid #b98a52;
+  border-radius: 16px;
+  background: rgba(255, 246, 219, 0.94);
+  color: #8a5a33;
+  font-weight: 700;
+}
+.hud-btn:hover { background: #fff3d6; }
+.badge {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #e8674f;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}

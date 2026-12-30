@@ -34,16 +34,17 @@ export function toast(text: string): void {
   window.setTimeout(() => item.remove(), 5000);
 }
 
-interface DialogOptions {
+export interface DialogOptions {
   title: string;
   /** Vẽ lại nội dung; được gọi lúc mở và mỗi khi vườn thay đổi. */
   render: (body: HTMLElement, close: () => void) => void;
-  session?: Session;
+  /** Vẽ lại mỗi khi nguồn này báo thay đổi. */
+  session?: { on(listener: (e: { type: string }) => void): () => void };
   /** false: không đóng được bằng Esc hay nút ×. */
   dismissable?: boolean;
 }
 
-function openDialog(opts: DialogOptions): void {
+export function openDialog(opts: DialogOptions): void {
   if (!root) return;
   closeCurrent?.();
   const dismissable = opts.dismissable ?? true;

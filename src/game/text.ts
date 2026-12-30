@@ -53,3 +53,38 @@ export function formatDuration(ms: number): string {
 export function formatGold(n: number): string {
   return String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
+
+/** Lỗi của màn hình đăng nhập/đăng ký, theo mã lý do của API. */
+export const AUTH_ERROR_TEXT: Record<string, string> = {
+  bad_username: 'Tên đăng nhập gồm 3–20 ký tự: chữ thường không dấu, số hoặc dấu gạch dưới',
+  bad_password: 'Mật khẩu phải từ 8 đến 72 ký tự',
+  bad_name: 'Tên hiển thị phải từ 1 đến 16 ký tự',
+  username_taken: 'Tên đăng nhập đã có người dùng',
+  bad_credentials: 'Sai tên đăng nhập hoặc mật khẩu',
+  locked: 'Sai mật khẩu quá nhiều lần. Hãy thử lại sau 5 phút',
+};
+
+export const AUTH_TEXT = {
+  login: 'Đăng nhập',
+  register: 'Đăng ký',
+  username: 'Tên đăng nhập',
+  password: 'Mật khẩu',
+  displayName: 'Tên hiển thị trong vườn',
+  defaultName: 'Nông dân',
+  noRecovery: 'Không có cách lấy lại mật khẩu. Quên mật khẩu là mất vườn.',
+  submitLogin: 'Vào vườn',
+  submitRegister: 'Tạo tài khoản',
+  waiting: 'Đang xử lý…',
+  logout: 'Đăng xuất',
+  unknownError: 'Có lỗi xảy ra, thử lại nhé',
+};
+
+export const NET_TEXT = {
+  offline: 'Mất kết nối tới máy chủ',
+  offlineHint: 'Việc bạn vừa làm chưa được lưu. Kiểm tra mạng rồi thử lại.',
+  retry: 'Thử lại',
+  retrying: 'Đang thử lại…',
+  resynced: 'Vườn vừa được cập nhật lại',
+  sessionExpired: 'Phiên đăng nhập đã hết hạn',
+  connecting: 'Đang vào vườn…',
+};
