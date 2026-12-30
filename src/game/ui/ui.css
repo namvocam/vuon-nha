@@ -302,3 +302,16 @@ html, body {
   pointer-events: auto;
 }
 .visit-title { font-weight: 700; color: #8a5a33; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- bảng tin ---------- */
+.board-list { display: flex; flex-direction: column; gap: 6px; max-height: 250px; overflow-y: auto; margin-bottom: 8px; }
+.msg, .log-row { padding: 6px 10px; background: #fffaf0; border: 1px solid #e3d3a8; border-radius: 8px; }
+.msg-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.msg-head { font-size: 12px; font-weight: 700; color: #8a5a33; overflow-wrap: anywhere; }
+.msg-text { margin-top: 2px; overflow-wrap: anywhere; }
+.btn.small { padding: 1px 8px; font-size: 12px; }
+.board-form { display: flex; gap: 6px; align-items: center; }
+.board-form .name-input { margin-top: 0; }
+.log-row { display: flex; justify-content: space-between; gap: 10px; }
+.log-line { overflow-wrap: anywhere; }
+.log-time { font-size: 12px; color: #7a6243; white-space: nowrap; }

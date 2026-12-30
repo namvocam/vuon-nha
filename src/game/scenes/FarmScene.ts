@@ -4,10 +4,10 @@ import type { IncidentKind, PlotView } from '../../rules';
 import { PLAYER_H, playerFrame, preloadAssets, registerMissingAsPlaceholders } from '../assets';
 import type { AssetKey, Facing } from '../assets';
 import {
-  BARN_DOOR, COLS, MAP, ROWS, SPAWN, STALL_FRONT, TILE,
+  BARN_DOOR, BOARD, BOARD_FRONT, COLS, MAP, ROWS, SPAWN, STALL_FRONT, TILE,
   buildingAt, isWalkable, plotAt, plotCell,
 } from '../layout';
-import type { Cell } from '../layout';
+import type { Building, Cell } from '../layout';
 import { findPath, nearestWalkable } from '../pathfinding';
 import type { FarmSource } from '../farmSource';
 import type { Session } from '../session';
@@ -26,7 +26,7 @@ const NAME_FONT = '13px system-ui, "Segoe UI", sans-serif';
 
 type Arrival =
   | { kind: 'plot'; plot: number }
-  | { kind: 'building'; building: 'barn' | 'stall' }
+  | { kind: 'building'; building: Building }
   | null;
 
 const cellCenter = (c: Cell) => ({ x: c.col * TILE + TILE / 2, y: c.row * TILE + TILE / 2 });
@@ -50,7 +50,7 @@ interface PlotSprites {
 export class FarmScene extends Phaser.Scene {
   /** Giao diện gắn vào để quyết định làm gì khi bấm ô đất. Mặc định: đi tới ô. */
   onPlotClicked?: (plot: number) => void;
-  onBuildingReached?: (building: 'barn' | 'stall') => void;
+  onBuildingReached?: (building: Building) => void;
   onArrivedAtPlot?: (plot: number) => void;
   /** Giao diện trả true khi đang mở hộp thoại: cảnh bỏ qua mọi thao tác. */
   isInputBlocked: () => boolean = () => false;
@@ -58,6 +58,8 @@ export class FarmScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private dog!: Phaser.GameObjects.Sprite;
   private nameTag!: Phaser.GameObjects.Text;
+  private boardBadge!: Phaser.GameObjects.Image;
+  private boardBadgeVisible = false;
   private priceTag!: Phaser.GameObjects.Text;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<'W' | 'A' | 'S' | 'D', Phaser.Input.Keyboard.Key>;
@@ -161,6 +163,12 @@ export class FarmScene extends Phaser.Scene {
     this.refreshPlots();
   }
 
+  /** Dấu báo trên bảng tin: có lời nhắn hoặc nhật ký mới. */
+  setBoardBadge(visible: boolean): void {
+    this.boardBadgeVisible = visible;
+    if (this.ready) this.boardBadge.setVisible(visible);
+  }
+
   /** Khóa thao tác trong lúc chờ máy chủ; nhớ gỡ khi có câu trả lời. */
   setWaiting(waiting: boolean): void {
     this.waiting = waiting;
@@ -170,8 +178,9 @@ export class FarmScene extends Phaser.Scene {
     this.walkTo(plotCell(plot), { kind: 'plot', plot });
   }
 
-  walkToBuilding(building: 'barn' | 'stall'): void {
-    this.walkTo(building === 'barn' ? BARN_DOOR : STALL_FRONT, { kind: 'building', building });
+  walkToBuilding(building: Building): void {
+    const stand = building === 'barn' ? BARN_DOOR : building === 'stall' ? STALL_FRONT : BOARD_FRONT;
+    this.walkTo(stand, { kind: 'building', building });
   }
 
   /** Ô đất nhân vật đang đứng trên, nếu không thì ô ngay trước mặt. */
@@ -287,6 +296,14 @@ export class FarmScene extends Phaser.Scene {
     // Chòi: cột 2–5, hàng 4–6. Quầy: cột 22–24, hàng 10–11. Neo ở giữa đáy.
     this.add.image(4 * TILE, 7 * TILE, 'barn' satisfies AssetKey).setOrigin(0.5, 1).setDepth(7 * TILE - 4);
     this.add.image(23.5 * TILE, 12 * TILE, 'stall' satisfies AssetKey).setOrigin(0.5, 1).setDepth(12 * TILE - 4);
+    // Bảng tin: một ô, cạnh chòi.
+    const boardX = BOARD.col * TILE + TILE / 2;
+    const boardBottom = (BOARD.row + 1) * TILE;
+    this.add.image(boardX, boardBottom, 'board' satisfies AssetKey).setOrigin(0.5, 1).setDepth(boardBottom - 4);
+    this.boardBadge = this.add
+      .image(boardX + 13, boardBottom - 42, 'board_badge' satisfies AssetKey)
+      .setDepth(9_500)
+      .setVisible(this.boardBadgeVisible);
   }
 
   private createPlots(): void {
@@ -470,15 +487,16 @@ export class FarmScene extends Phaser.Scene {
     }
     const building = buildingAt(cell) ?? this.buildingImageAt(x, y);
     if (building) {
-      // Chòi và quầy hạt giống là của chủ vườn: khách không vào được.
-      if (this.mode === 'home') this.walkToBuilding(building);
+      // Chòi và quầy hạt giống là của chủ vườn: khách chỉ xem được bảng tin.
+      if (this.mode === 'home' || building === 'board') this.walkToBuilding(building);
       return;
     }
     this.walkTo(cell, null);
   }
 
   /** Mái chòi và mái quầy vẽ cao hơn phần ô chúng chiếm; bấm vào mái cũng tính là bấm vào nhà. */
-  private buildingImageAt(x: number, y: number): 'barn' | 'stall' | null {
+  private buildingImageAt(x: number, y: number): Building | null {
+    if (x >= BOARD.col * TILE && x < (BOARD.col + 1) * TILE && y >= (BOARD.row + 1) * TILE - 44 && y < (BOARD.row + 1) * TILE) return 'board';
     if (x >= 2 * TILE && x < 6 * TILE && y >= 7 * TILE - 128 && y < 7 * TILE) return 'barn';
     if (x >= 22 * TILE && x < 25 * TILE && y >= 12 * TILE - 88 && y < 12 * TILE) return 'stall';
     return null;

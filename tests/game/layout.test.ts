@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  BARN_DOOR, COLS, MAP, ROWS, SPAWN, STALL_FRONT, TILE,
+  BARN_DOOR, BOARD, BOARD_FRONT, COLS, MAP, ROWS, SPAWN, STALL_FRONT, TILE,
   buildingAt, isWalkable, plotAt, plotCell,
 } from '../../src/game/layout';
 import { findPath } from '../../src/game/pathfinding';
@@ -59,4 +59,18 @@ test('điểm đứng đều đi được và tới được mọi nơi cần t�
   for (let i = 0; i < 36; i++) expect(findPath(SPAWN, plotCell(i), isWalkable)).not.toBeNull();
   expect(findPath(SPAWN, BARN_DOOR, isWalkable)).not.toBeNull();
   expect(findPath(SPAWN, STALL_FRONT, isWalkable)).not.toBeNull();
+});
+
+test('bảng tin: chặn đường, có chỗ đứng đọc, không đè lên luống hay đường đất', () => {
+  expect(BOARD).toEqual({ col: 7, row: 6 });
+  expect(BOARD_FRONT).toEqual({ col: 7, row: 7 });
+  expect(isWalkable(BOARD)).toBe(false);
+  expect(isWalkable(BOARD_FRONT)).toBe(true);
+  expect(buildingAt(BOARD)).toBe('board');
+  expect(MAP[BOARD.row]![BOARD.col]).toBe('board');
+  expect(plotAt(BOARD)).toBeNull();
+  expect(MAP.flat().filter((k) => k === 'board')).toHaveLength(1);
+  expect(MAP.flat().filter((k) => k === 'soil')).toHaveLength(36);
+  expect(MAP.flat().filter((k) => k === 'path')).toHaveLength(30 + 30 + 12 - 2);
+  expect(findPath(SPAWN, BOARD_FRONT, isWalkable)).not.toBeNull();
 });

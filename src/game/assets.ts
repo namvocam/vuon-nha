@@ -13,13 +13,14 @@ import type { TileKind } from './layout';
  * - crop_*: 32×40. incident_*: 16×16.
  * - player: 32×48, có các khung `<hướng>_<0|1|2>` (0 đứng, 1–2 bước).
  * - dog: 32×24, khung `0` và `1`. barn: 128×128. stall: 96×88. tile_tree: 64×88.
+ * - board: 32×44 (bảng tin). board_badge: 14×14 (dấu báo có tin mới).
  */
 export type AssetKey =
   | `tile_${TileKind}`
   | 'soil_wild' | 'soil_tilled' | 'soil_locked'
   | `crop_${CropId}_${0 | 1 | 2 | 3}`
   | `incident_${IncidentKind}`
-  | 'player' | 'dog' | 'barn' | 'stall';
+  | 'player' | 'dog' | 'barn' | 'stall' | 'board' | 'board_badge';
 
 export type Facing = 'down' | 'up' | 'left' | 'right';
 export const PLAYER_W = 32;
@@ -193,6 +194,31 @@ const drawBarn: Draw = (g, w, h) => {
     g.stroke();
   }
   rect(g, 0, 60, w, 5, '#b98f3a');
+};
+
+/** Bảng tin: tấm gỗ trên hai cọc, ghim vài mảnh giấy. */
+const drawBoard: Draw = (g, w, h) => {
+  ellipse(g, w / 2, h - 2, 13, 3, 'rgba(0, 0, 0, 0.18)');
+  rect(g, 5, 10, 4, h - 12, '#7a5230');
+  rect(g, w - 9, 10, 4, h - 12, '#7a5230');
+  rect(g, 1, 4, w - 2, 24, '#8a5a33');
+  rect(g, 3, 6, w - 6, 20, '#c9975c');
+  rect(g, 3, 15, w - 6, 1, '#b5834a');
+  rect(g, 0, 2, w, 3, '#6b4423');
+  rect(g, 6, 9, 9, 10, '#fff8e2');
+  rect(g, 18, 8, 8, 8, '#ffe9a8');
+  rect(g, 17, 18, 9, 6, '#dff2ff');
+  rect(g, 7, 12, 6, 1, '#b9a98a');
+  rect(g, 7, 15, 5, 1, '#b9a98a');
+  ellipse(g, 10.5, 9.5, 1.3, 1.3, '#e8674f');
+  ellipse(g, 22, 8.5, 1.3, 1.3, '#4f9a34');
+};
+
+/** Dấu báo có tin mới: chấm đỏ có dấu chấm than. */
+const drawBoardBadge: Draw = (g, w, h) => {
+  ellipse(g, w / 2, h / 2, w / 2 - 1, h / 2 - 1, '#e8674f', '#ffffff');
+  rect(g, w / 2 - 1, 3, 2, 5, '#ffffff');
+  rect(g, w / 2 - 1, 9, 2, 2, '#ffffff');
 };
 
 const drawStall: Draw = (g, w, h) => {
@@ -494,6 +520,7 @@ export function registerMissingAsPlaceholders(scene: Phaser.Scene): void {
   make(scene, 'tile_fence', TILE, TILE, drawFence);
   make(scene, 'tile_barn', TILE, TILE, drawGrass);
   make(scene, 'tile_stall', TILE, TILE, drawGrass);
+  make(scene, 'tile_board', TILE, TILE, drawGrass);
   make(scene, 'tile_sky', COLS * TILE, 3 * TILE, drawSky);
   make(scene, 'tile_tree', 64, 88, drawTree);
   make(scene, 'soil_wild', TILE, TILE, drawSoilWild);
@@ -501,6 +528,8 @@ export function registerMissingAsPlaceholders(scene: Phaser.Scene): void {
   make(scene, 'soil_locked', TILE, TILE, drawSoilLocked);
   make(scene, 'barn', 128, 128, drawBarn);
   make(scene, 'stall', 96, 88, drawStall);
+  make(scene, 'board', TILE, 44, drawBoard);
+  make(scene, 'board_badge', 14, 14, drawBoardBadge);
 
   for (const crop of CROPS) {
     for (const stage of [0, 1, 2, 3] as const) {

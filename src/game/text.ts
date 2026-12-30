@@ -1,4 +1,6 @@
+import { cropDef } from '../rules';
 import type { IncidentKind, RejectReason } from '../rules';
+import type { LogEntry } from '../shared/api';
 import type { Tool } from './interaction';
 
 export const GAME_TITLE = 'Vườn Nhà';
@@ -48,6 +50,47 @@ export function formatDuration(ms: number): string {
   if (minutes > 0) return `${minutes} phút ${two(seconds)} giây`;
   return `${seconds} giây`;
 }
+
+/** 'vừa xong', '5 phút trước', '3 giờ trước', 'hôm qua', '4 ngày trước'. */
+export function formatAgo(ms: number): string {
+  const t = Math.max(0, ms);
+  if (t < 60_000) return 'vừa xong';
+  if (t < 3_600_000) return `${Math.floor(t / 60_000)} phút trước`;
+  if (t < 86_400_000) return `${Math.floor(t / 3_600_000)} giờ trước`;
+  if (t < 172_800_000) return 'hôm qua';
+  return `${Math.floor(t / 86_400_000)} ngày trước`;
+}
+
+const HELP_VERB: Record<IncidentKind, string> = { dry: 'tưới', pest: 'bắt sâu', weed: 'nhổ cỏ' };
+
+/** Một dòng nhật ký vườn: 'Minh tưới giúp ô 4', 'Hoa hái trộm 2 quả Cà chua ở ô 7'. */
+export function logLine(e: LogEntry): string {
+  const plot = e.plot + 1;
+  if (e.kind === 'steal') return `${e.actorName} hái trộm ${e.qty} quả ${cropDef(e.cropId)?.name ?? ''} ở ô ${plot}`;
+  return `${e.actorName} ${e.incident ? HELP_VERB[e.incident] : 'chăm'} giúp ô ${plot}`;
+}
+
+/** Lỗi của bảng tin, theo mã máy chủ trả về. */
+export const BOARD_ERROR_TEXT: Record<string, string> = {
+  bad_message: 'Lời nhắn phải có 1–200 ký tự, không xuống dòng',
+  too_fast: 'Bạn gửi nhanh quá, chờ vài giây nhé',
+  not_friend: 'Bạn không còn là bạn của chủ vườn',
+  forbidden: 'Bạn không xóa được lời nhắn này',
+  not_found: 'Lời nhắn này không còn nữa',
+};
+
+export const BOARD_TEXT = {
+  titleOf: (ownerName: string) => `Bảng tin — Vườn của ${ownerName}`,
+  tabMessages: (fresh: number) => (fresh > 0 ? `Lời nhắn (${fresh})` : 'Lời nhắn'),
+  tabLog: (fresh: number) => (fresh > 0 ? `Nhật ký (${fresh})` : 'Nhật ký'),
+  empty: 'Chưa có lời nhắn nào.',
+  emptyLog: 'Chưa có ai ghé vườn.',
+  loading: 'Đang tải…',
+  placeholder: 'Viết lời nhắn...',
+  send: 'Gửi',
+  remove: 'Xóa',
+  failed: 'Không làm được, thử lại nhé',
+};
 
 /** Dấu chấm ngăn hàng nghìn: 1250 → '1.250'. */
 export function formatGold(n: number): string {

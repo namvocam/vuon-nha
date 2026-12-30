@@ -8,6 +8,7 @@ phông chữ hay thư viện hình nào từ bên ngoài, và không tải gì t
 |---|---|---|
 | Nền: cỏ, đường đất, hàng rào, trời | `tile_grass`, `tile_path`, `tile_fence`, `tile_sky` | Vẽ bằng code |
 | Cây bóng mát, chòi, quầy | `tile_tree`, `barn`, `stall` | Vẽ bằng code |
+| Bảng tin và dấu báo tin mới | `board`, `board_badge` | Vẽ bằng code |
 | Ô đất | `soil_wild`, `soil_tilled`, `soil_locked` | Vẽ bằng code |
 | Cây trồng, 8 loại × 4 giai đoạn | `crop_<mã cây>_<0..3>` | Vẽ bằng code |
 | Biểu tượng sự cố | `incident_dry`, `incident_pest`, `incident_weed` | Vẽ bằng code |

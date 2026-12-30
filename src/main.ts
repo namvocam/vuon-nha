@@ -7,6 +7,7 @@ import type { Online } from './game/online';
 import { FarmScene, GAME_HEIGHT, GAME_WIDTH } from './game/scenes/FarmScene';
 import { GAME_TITLE, NET_TEXT, REJECT_TEXT, VISIT_TEXT, formatGold } from './game/text';
 import { mountOfflineOverlay, showAuthScreen } from './game/ui/auth';
+import { openBoard } from './game/ui/board';
 import { isDialogOpen, mountDialogs, openBarn, openStall, toast } from './game/ui/dialogs';
 import { button, el } from './game/ui/dom';
 import { mountFriendsButton, openFriends } from './game/ui/friends';
@@ -110,9 +111,18 @@ function startGame(online: Online): void {
 
   const visitTitle = (v: VisitSession) => VISIT_TEXT.titleOf(v.playerName, v.owner.username, v.level);
 
+  /** Dấu báo trên bảng tin chỉ nói về vườn mình. */
+  function refreshBoardBadge(): void {
+    const n = online.notices();
+    scene.setBoardBadge(!visit && n.messages + n.helps + n.steals > 0);
+  }
+  online.onNotices(refreshBoardBadge);
+  refreshBoardBadge();
+
   function goHome(notice?: string): void {
     if (!visit) return;
     visit = null;
+    refreshBoardBadge();
     scene.setSource(session, 'home');
     toolbar.setMode('home');
     visitBar.hide();
@@ -144,6 +154,7 @@ function startGame(online: Online): void {
         if (visit === v) visitBar.setTitle(visitTitle(v));
       });
       visit = v;
+      refreshBoardBadge();
       online.setHomeActive(false);
       scene.setSource(v, 'visit');
       toolbar.setMode('visit');
@@ -226,7 +237,16 @@ function startGame(online: Online): void {
   scene.isInputBlocked = isDialogOpen;
   scene.onPlotClicked = (plot) => scene.walkToPlot(plot);
   scene.onArrivedAtPlot = useToolOn;
-  scene.onBuildingReached = (building) => (building === 'barn' ? openBarn(session) : openStall(session));
+  scene.onBuildingReached = (building) => {
+    if (building === 'board') {
+      openBoard(online, visit
+        ? { ownerId: visit.owner.id, ownerName: visit.playerName, isMine: false }
+        : { ownerId: online.me.id, ownerName: session.state.playerName, isMine: true });
+    } else if (!visit) {
+      if (building === 'barn') openBarn(session);
+      else openStall(session);
+    }
+  };
 
   window.addEventListener('keydown', (e) => {
     if (isDialogOpen() || e.target instanceof HTMLInputElement) return;

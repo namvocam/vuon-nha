@@ -3,7 +3,7 @@ export const TILE = 32;
 export const COLS = 30;
 export const ROWS = 17;
 
-export type TileKind = 'sky' | 'fence' | 'grass' | 'path' | 'soil' | 'barn' | 'stall' | 'tree';
+export type TileKind = 'sky' | 'fence' | 'grass' | 'path' | 'soil' | 'barn' | 'stall' | 'tree' | 'board';
 
 export interface Cell {
   col: number;
@@ -21,6 +21,10 @@ const BEDS: readonly Rect[] = [
   { col0: 21, col1: 26, row0: 5, row1: 6 },
   { col0: 12, col1: 17, row0: 10, row1: 11 },
 ];
+/** Bảng tin: đứng cạnh chòi, chặn đường đi như chòi. */
+export const BOARD: Cell = { col: 7, row: 6 };
+/** Chỗ đứng để đọc bảng tin. */
+export const BOARD_FRONT: Cell = { col: 7, row: 7 };
 const BED_COLS = 6;
 const PLOTS_PER_BED = 12;
 const TREES: readonly Cell[] = [
@@ -32,6 +36,7 @@ function kindAt(c: Cell): TileKind {
   if (c.row === 3) return 'fence';
   if (inRect(c, BARN)) return 'barn';
   if (inRect(c, STALL)) return 'stall';
+  if (c.col === BOARD.col && c.row === BOARD.row) return 'board';
   if (BEDS.some((b) => inRect(c, b))) return 'soil';
   if (TREES.some((t) => t.col === c.col && t.row === c.row)) return 'tree';
   if (c.row === 8 || c.row === 13) return 'path';
@@ -74,7 +79,9 @@ export const STALL_FRONT: Cell = { col: 23, row: 12 };
 /** Nơi nhân vật xuất hiện mỗi lần vào game. */
 export const SPAWN: Cell = { col: 4, row: 8 };
 
-export function buildingAt(c: Cell): 'barn' | 'stall' | null {
+export type Building = 'barn' | 'stall' | 'board';
+
+export function buildingAt(c: Cell): Building | null {
   const kind = tileAt(c);
-  return kind === 'barn' || kind === 'stall' ? kind : null;
+  return kind === 'barn' || kind === 'stall' || kind === 'board' ? kind : null;
 }
