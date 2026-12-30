@@ -44,3 +44,36 @@ export interface PollResponse {
 
 /** Phần thân của một câu trả lời khi chưa gắn `now` (máy chủ tự thêm). Giữ nguyên được kiểu hợp. */
 export type Body<T> = T extends unknown ? Omit<T, 'now'> : never;
+
+export interface UserInfo {
+  id: string;
+  username: string;
+  displayName: string;
+  level: number;
+}
+
+export interface FriendInfo extends UserInfo {
+  /** Số ô đang chín. */
+  ripe: number;
+  /** Số ô đang lớn có sự cố chờ xử lý. */
+  incidents: number;
+}
+
+export interface FriendsResponse {
+  now: number;
+  friends: FriendInfo[];
+  incoming: UserInfo[];
+  outgoing: UserInfo[];
+}
+
+export type SearchRelation = 'none' | 'friends' | 'incoming' | 'outgoing';
+
+export interface SearchResponse {
+  now: number;
+  users: (UserInfo & { relation: SearchRelation })[];
+}
+
+export interface FriendRequestResponse {
+  now: number;
+  status: 'pending' | 'friends';
+}

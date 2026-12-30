@@ -72,3 +72,11 @@ export async function editFarm(
   const row = (await t.store.getFarm(userId))!;
   if (!(await t.store.saveFarm(userId, edit(row.state), row.rev, row.lastCmdId))) throw new Error('không ghi được vườn');
 }
+
+/** `a` mời, `b` đồng ý. */
+export async function befriend(a: TestClient, b: TestClient, bUsername: string): Promise<void> {
+  const r = await a.post('/api/friends/request', { username: bUsername });
+  if (r.status !== 200) throw new Error(`mời thất bại: ${JSON.stringify(r.body)}`);
+  const acc = await b.post('/api/friends/accept', { userId: a.userId });
+  if (acc.status !== 200) throw new Error(`đồng ý thất bại: ${JSON.stringify(acc.body)}`);
+}
