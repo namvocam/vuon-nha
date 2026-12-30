@@ -1,5 +1,5 @@
 import {
-  CROPS, PLOT_COUNT, START_GOLD, START_PLOTS,
+  CROPS, MISS_PENALTY_PCT, PLOT_COUNT, START_GOLD, START_PLOTS, TREAT_XP,
   cropDef, levelForXp, plotUnlockCost, plotUnlockLevel,
 } from './data';
 import type { Command, CropId, FarmState, GameEvent, PlotState, RejectReason, Result } from './types';
@@ -21,6 +21,11 @@ function setPlot(state: FarmState, plot: number, value: PlotState): FarmState {
   const plots = state.plots.slice();
   plots[plot] = value;
   return { ...state, plots };
+}
+
+/** Sản lượng sau khi trừ các sự cố bị bỏ lỡ; không bao giờ dưới 1. */
+export function yieldFor(baseYield: number, missed: number): number {
+  return Math.max(1, Math.floor((baseYield * (100 - MISS_PENALTY_PCT * missed)) / 100));
 }
 
 /** Cộng kinh nghiệm và sinh sự kiện xp, cùng sự kiện lên cấp nếu vượt ngưỡng. */
@@ -69,12 +74,27 @@ export function applyCommand(state: FarmState, cmd: Command, now: number): Resul
       const view = plotView(state.plots[cmd.plot]!, now);
       if (view.status !== 'ripe') return reject('wrong_state');
       const crop = cropDef(view.cropId!)!;
-      const qty = crop.baseYield;
-      const events: GameEvent[] = [{ type: 'harvested', cropId: crop.id, qty, missed: 0 }];
+      const missed = view.missedIncidents;
+      const qty = yieldFor(crop.baseYield, missed);
+      const events: GameEvent[] = [{ type: 'harvested', cropId: crop.id, qty, missed }];
       let next = setPlot(state, cmd.plot, { kind: 'wild' });
       next = { ...next, produce: { ...state.produce, [crop.id]: (state.produce[crop.id] ?? 0) + qty } };
       next = gainXp(next, crop.xp, events);
       return { ok: true, state: next, events };
+    }
+
+    case 'treat': {
+      if (!isPlotIndex(cmd.plot)) return reject('bad_plot');
+      const plot = state.plots[cmd.plot]!;
+      const view = plotView(plot, now);
+      if (plot.kind !== 'planted' || view.status !== 'growing') return reject('wrong_state');
+      if (!view.activeIncidents.includes(cmd.kind)) return reject('no_incident');
+      const events: GameEvent[] = [];
+      const next = setPlot(state, cmd.plot, {
+        kind: 'planted',
+        planting: { ...plot.planting, handled: [...plot.planting.handled, cmd.kind] },
+      });
+      return { ok: true, state: gainXp(next, TREAT_XP, events), events };
     }
 
     case 'unlockPlot': {
