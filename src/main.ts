@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { cropDef, plotView } from './rules';
 import { TOOLS, commandFor } from './game/interaction';
+import { noticeSummary } from './game/friendsText';
 import { startOnline } from './game/online';
 import type { Online } from './game/online';
 import { FarmScene, GAME_HEIGHT, GAME_WIDTH } from './game/scenes/FarmScene';
@@ -8,6 +9,7 @@ import { GAME_TITLE, NET_TEXT, REJECT_TEXT, formatGold } from './game/text';
 import { mountOfflineOverlay, showAuthScreen } from './game/ui/auth';
 import { isDialogOpen, mountDialogs, openBarn, openStall, toast } from './game/ui/dialogs';
 import { button, el } from './game/ui/dom';
+import { mountFriendsButton, openFriends } from './game/ui/friends';
 import { mountHud } from './game/ui/hud';
 import { mountPlotInfo } from './game/ui/plotInfo';
 import { mountToolbar } from './game/ui/toolbar';
@@ -78,7 +80,10 @@ function startGame(online: Online): void {
 
   // ---------- giao diện HTML ----------
 
-  mountHud(ui, session, () => void online.logout());
+  const hud = mountHud(ui, session, () => void online.logout());
+  mountFriendsButton(hud.actions, online, () => {
+    if (!isDialogOpen()) openFriends(online, () => toast('Sắp có'));
+  });
   const toolbar = mountToolbar(ui, session);
   mountPlotInfo(ui, session, scene, isDialogOpen);
 
@@ -146,7 +151,11 @@ function startGame(online: Online): void {
     }
   });
 
-  void online.pollNow();
+  // Lần hỏi đầu tiên sau khi vào game: kể lại những gì đã xảy ra lúc vắng.
+  void online.pollNow().then(() => {
+    const summary = noticeSummary(online.notices());
+    if (summary) toast(summary);
+  });
 
   if (import.meta.env.DEV) {
     // Chỉ có ở bản phát triển: cho phép xem trạng thái game từ console và từ kiểm thử trình duyệt.

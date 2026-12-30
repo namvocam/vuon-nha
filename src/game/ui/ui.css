@@ -276,3 +276,10 @@ html, body {
   line-height: 18px;
   text-align: center;
 }
+
+/* ---------- bạn bè ---------- */
+.section-title { margin: 8px 0 4px; font-weight: 700; color: #8a5a33; }
+.search-form { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.search-form .name-input { margin-top: 0; }
+.btn.danger { background: #e8674f; border-color: #c24a34; color: #fff; }
+.btn.danger:hover:not(:disabled) { background: #d95a43; }
