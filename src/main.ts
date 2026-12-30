@@ -149,7 +149,7 @@ function startGame(online: Online): void {
       }
       if (!online.idle()) return;
       const first = await online.api.get<VisitResponse>(`/api/farms/${encodeURIComponent(friend.id)}`);
-      const v = new VisitSession(online.api, online.clock, first, (farm) => session.adopt(farm));
+      const v = new VisitSession(online.api, online.clock, first, (farm, rev) => session.adopt(farm, rev));
       v.on(() => {
         if (visit === v) visitBar.setTitle(visitTitle(v));
       });

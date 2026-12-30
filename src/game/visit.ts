@@ -12,6 +12,8 @@ export class VisitSession implements FarmSource {
   readonly owner: { id: string; username: string };
   private farm: VisitFarm;
   private readonly listeners = new Set<() => void>();
+  /** Tăng mỗi khi một thao tác bắt đầu hoặc xong; dùng để nhận ra kết quả nạp lại đã cũ. */
+  private actEpoch = 0;
 
   constructor(
     private readonly api: Pick<Api, 'get' | 'post'>,
@@ -49,9 +51,11 @@ export class VisitSession implements FarmSource {
   /** Giúp hoặc hái trộm. Ném ApiError/NetworkError nếu máy chủ không xử lý được. */
   async act(action: VisitAction): Promise<HelpResponse | StealResponse> {
     const base = `/api/farms/${encodeURIComponent(this.owner.id)}`;
+    this.actEpoch++;
     const res = action.type === 'help'
       ? await this.api.post<HelpResponse>(`${base}/help`, { plot: action.plot, kind: action.kind })
       : await this.api.post<StealResponse>(`${base}/steal`, { plot: action.plot });
+    this.actEpoch++;
     this.setFarm(res.farm);
     if (res.ok) this.onHomeFarm(res.me.farm, res.me.rev);
     return res;
@@ -59,7 +63,10 @@ export class VisitSession implements FarmSource {
 
   /** Nạp lại vườn bạn để thấy những gì chủ vườn và khách khác vừa làm. */
   async refresh(): Promise<void> {
+    const epoch = this.actEpoch;
     const res = await this.api.get<VisitResponse>(`/api/farms/${encodeURIComponent(this.owner.id)}`);
+    // Có thao tác chen vào trong lúc chờ: vườn vừa nạp có thể cũ hơn vườn thao tác đó trả về.
+    if (epoch !== this.actEpoch) return;
     this.setFarm(res.farm);
   }
 

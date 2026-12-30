@@ -1,7 +1,7 @@
 import { newFarm, normalizeName } from '../../rules';
 import type { MeResponse, Notices } from '../../shared/api';
 import {
-  LOCK_MS, MAX_FAILED_LOGINS, SESSION_MS, clearSessionCookie, hashPassword, hashToken, isValidPassword,
+  LOCK_MS, MAX_FAILED_LOGINS, SESSION_MS, TEST_USERNAME_PREFIX, clearSessionCookie, hashPassword, hashToken, isValidPassword,
   normalizeUsername, sessionCookie, verifyPassword,
 } from '../auth';
 import { HttpError, json, readJson, requireUser } from '../http';
@@ -35,7 +35,8 @@ async function startSession(ctx: Ctx, user: UserRow): Promise<Response> {
 async function register(ctx: Ctx): Promise<Response> {
   const body = await readJson(ctx);
   const username = normalizeUsername(body.username);
-  if (!username) throw new HttpError(400, 'bad_username');
+  // Tiền tố dành cho tài khoản của kiểm thử tích hợp (chúng bị xóa sau mỗi lần chạy).
+  if (!username || username.startsWith(TEST_USERNAME_PREFIX)) throw new HttpError(400, 'bad_username');
   if (!isValidPassword(body.password)) throw new HttpError(400, 'bad_password');
   const displayName = normalizeName(body.displayName);
   if (!displayName) throw new HttpError(400, 'bad_name');
@@ -51,16 +52,14 @@ async function login(ctx: Ctx): Promise<Response> {
   const user = username ? await ctx.deps.store.getUserByUsername(username) : null;
   // Tên không tồn tại và sai mật khẩu trả cùng một lỗi, để không lộ tên nào đã đăng ký.
   if (!user) throw new HttpError(401, 'bad_credentials');
-  if (ctx.now < user.lockedUntil) throw new HttpError(429, 'locked');
-  if (!(await verifyPassword(password, user.passwordHash))) {
-    const failed = user.failedLogins + 1;
-    await ctx.deps.store.updateUser(
-      user.id,
-      failed >= MAX_FAILED_LOGINS ? { failedLogins: 0, lockedUntil: ctx.now + LOCK_MS } : { failedLogins: failed },
-    );
-    throw new HttpError(401, 'bad_credentials');
+  // Đếm lần thử TRƯỚC khi so mật khẩu, trong một thao tác không chia cắt được ở kho dữ liệu:
+  // gửi nhiều yêu cầu cùng lúc cũng chỉ được thử đúng MAX_FAILED_LOGINS lần rồi bị khóa.
+  if (!(await ctx.deps.store.beginLoginAttempt(user.id, ctx.now, MAX_FAILED_LOGINS, LOCK_MS))) {
+    throw new HttpError(429, 'locked');
   }
-  if (user.failedLogins !== 0) await ctx.deps.store.updateUser(user.id, { failedLogins: 0 });
+  if (!(await verifyPassword(password, user.passwordHash))) throw new HttpError(401, 'bad_credentials');
+  // Đúng mật khẩu: xóa bộ đếm, và gỡ khóa nếu chính lần thử này vừa chạm ngưỡng.
+  await ctx.deps.store.updateUser(user.id, { failedLogins: 0, lockedUntil: 0 });
   return startSession(ctx, user);
 }
 

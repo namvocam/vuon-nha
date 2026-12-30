@@ -51,18 +51,18 @@ export function startOnline(me: MeResponse, api: Api, clock: ServerClock, ui: On
   }
 
   const queue: CommandQueue = new CommandQueue(api, {
-    onSynced: (farm) => {
+    onSynced: (farm, rev) => {
       ui.hideOffline();
-      session.adopt(farm);
+      session.adopt(farm, rev);
     },
-    onRejected: (farm) => {
+    onRejected: (farm, rev) => {
       ui.hideOffline();
-      session.adopt(farm, true);
+      session.adopt(farm, rev, true);
     },
     onOffline: () => ui.showOffline(() => queue.resume()),
     onUnauthenticated: sessionExpired,
   });
-  const session = new Session(me.farm, () => clock.now(), () => Math.floor(Math.random() * 2 ** 32), queue);
+  const session = new Session(me.farm, () => clock.now(), () => Math.floor(Math.random() * 2 ** 32), queue, me.rev);
 
   function setNotices(next: Notices): void {
     if (sameNotices(notices, next)) return;
@@ -75,7 +75,7 @@ export function startOnline(me: MeResponse, api: Api, clock: ServerClock, ui: On
     try {
       const res = await api.get<PollResponse>('/api/poll');
       setNotices(res.notices);
-      if (homeActive) session.adopt(res.farm);
+      if (homeActive) session.adopt(res.farm, res.rev);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) sessionExpired();
       // Lỗi mạng ở lần hỏi định kỳ: bỏ qua, lần sau hỏi lại.

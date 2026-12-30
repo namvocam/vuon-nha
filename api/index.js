@@ -3,7 +3,6 @@ import { createClient } from "@supabase/supabase-js";
 // src/server/auth.ts
 var SESSION_COOKIE = "vn_session";
 var SESSION_MS = 2592e6;
-var LOCK_MS = 3e5;
 var USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 var KEY_LEN = 32;
 function derive(password, salt) {
@@ -706,7 +705,7 @@ async function startSession(ctx, user) {
 async function register(ctx) {
 	const body = await readJson(ctx);
 	const username = normalizeUsername(body.username);
-	if (!username) throw new HttpError(400, "bad_username");
+	if (!username || username.startsWith("zz_test_")) throw new HttpError(400, "bad_username");
 	if (!isValidPassword(body.password)) throw new HttpError(400, "bad_password");
 	const displayName = normalizeName(body.displayName);
 	if (!displayName) throw new HttpError(400, "bad_name");
@@ -720,16 +719,12 @@ async function login(ctx) {
 	const password = typeof body.password === "string" ? body.password : "";
 	const user = username ? await ctx.deps.store.getUserByUsername(username) : null;
 	if (!user) throw new HttpError(401, "bad_credentials");
-	if (ctx.now < user.lockedUntil) throw new HttpError(429, "locked");
-	if (!await verifyPassword(password, user.passwordHash)) {
-		const failed = user.failedLogins + 1;
-		await ctx.deps.store.updateUser(user.id, failed >= 5 ? {
-			failedLogins: 0,
-			lockedUntil: ctx.now + LOCK_MS
-		} : { failedLogins: failed });
-		throw new HttpError(401, "bad_credentials");
-	}
-	if (user.failedLogins !== 0) await ctx.deps.store.updateUser(user.id, { failedLogins: 0 });
+	if (!await ctx.deps.store.beginLoginAttempt(user.id, ctx.now, 5, 3e5)) throw new HttpError(429, "locked");
+	if (!await verifyPassword(password, user.passwordHash)) throw new HttpError(401, "bad_credentials");
+	await ctx.deps.store.updateUser(user.id, {
+		failedLogins: 0,
+		lockedUntil: 0
+	});
 	return startSession(ctx, user);
 }
 async function logout(ctx) {
@@ -1302,7 +1297,10 @@ async function attachUser(ctx) {
 	}
 	ctx.tokenHash = tokenHash;
 	ctx.user = await ctx.deps.store.getUserById(session.userId);
-	if (ctx.user && session.expiresAt - ctx.now < 25056e5) await ctx.deps.store.touchSession(tokenHash, ctx.now + SESSION_MS);
+	if (ctx.user && session.expiresAt - ctx.now < 25056e5) {
+		await ctx.deps.store.touchSession(tokenHash, ctx.now + SESSION_MS);
+		ctx.renewCookie = sessionCookie(token, ctx.deps.secureCookies);
+	}
 }
 /** Toàn bộ API là một hàm nhận Request trả Response, không dính tới nền tảng chạy nó. */
 function createApp(deps) {
@@ -1314,7 +1312,8 @@ function createApp(deps) {
 			url,
 			now: deps.now(),
 			user: null,
-			tokenHash: null
+			tokenHash: null,
+			renewCookie: null
 		};
 		try {
 			for (const route of ROUTES) {
@@ -1322,7 +1321,9 @@ function createApp(deps) {
 				const params = matchPath(route.pattern, url.pathname);
 				if (!params) continue;
 				await attachUser(ctx);
-				return await route.handler(ctx, params);
+				const res = await route.handler(ctx, params);
+				if (ctx.renewCookie && !res.headers.has("set-cookie")) res.headers.append("set-cookie", ctx.renewCookie);
+				return res;
 			}
 			throw new HttpError(404, "not_found");
 		} catch (err) {
@@ -1390,6 +1391,16 @@ var MemoryStore = class {
 	async updateUser(id, patch) {
 		const u = this.users.get(id);
 		if (u) Object.assign(u, patch);
+	}
+	async beginLoginAttempt(id, now, maxAttempts, lockMs) {
+		const u = this.users.get(id);
+		if (!u || now < u.lockedUntil) return false;
+		u.failedLogins += 1;
+		if (u.failedLogins >= maxAttempts) {
+			u.failedLogins = 0;
+			u.lockedUntil = now + lockMs;
+		}
+		return true;
 	}
 	async searchUsers(prefix, limit) {
 		return [...this.users.values()].filter((u) => u.username.startsWith(prefix)).sort((x, y) => x.username < y.username ? -1 : 1).slice(0, limit).map(clone);
@@ -1669,6 +1680,15 @@ var SupabaseStore = class {
 		if (Object.keys(columns).length === 0) return;
 		unwrap(await this.db.from(USERS).update(columns).eq("id", id), "updateUser");
 	}
+	async beginLoginAttempt(id, now, maxAttempts, lockMs) {
+		if (!isId(id)) return false;
+		return unwrap(await this.db.rpc("vuon_nha_begin_login", {
+			p_user: id,
+			p_now: now,
+			p_max: maxAttempts,
+			p_lock_ms: lockMs
+		}), "beginLoginAttempt") === true;
+	}
 	async searchUsers(prefix, limit) {
 		if (!/^[a-z0-9_]+$/.test(prefix)) return [];
 		const pattern = `${prefix.replace(/_/g, "\\_")}%`;
@@ -1809,6 +1829,11 @@ var SupabaseStore = class {
 // src/server/createStore.ts
 /** Chọn kho dữ liệu theo biến môi trường. */
 function createStore(env) {
+	if (env.VERCEL === "1") {
+		if (!env.SUPABASE_URL) throw new Error("Thiếu biến môi trường SUPABASE_URL trên Vercel.");
+		if (!env.SUPABASE_SECRET_KEY) throw new Error("Thiếu biến môi trường SUPABASE_SECRET_KEY trên Vercel.");
+		if (env.VUON_NHA_STORE === "memory") throw new Error("Không dùng VUON_NHA_STORE=memory trên Vercel.");
+	}
 	if (env.VUON_NHA_STORE === "memory") return new MemoryStore();
 	if (env.SUPABASE_URL && env.SUPABASE_SECRET_KEY) return new SupabaseStore(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
 	console.warn("[api] Chưa có SUPABASE_URL và SUPABASE_SECRET_KEY: dùng dữ liệu trong bộ nhớ, sẽ mất khi tắt máy chủ.");

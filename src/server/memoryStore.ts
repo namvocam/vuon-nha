@@ -57,6 +57,17 @@ export class MemoryStore implements Store {
     if (u) Object.assign(u, patch);
   }
 
+  async beginLoginAttempt(id: string, now: number, maxAttempts: number, lockMs: number): Promise<boolean> {
+    const u = this.users.get(id);
+    if (!u || now < u.lockedUntil) return false;
+    u.failedLogins += 1;
+    if (u.failedLogins >= maxAttempts) {
+      u.failedLogins = 0;
+      u.lockedUntil = now + lockMs;
+    }
+    return true;
+  }
+
   async searchUsers(prefix: string, limit: number): Promise<UserRow[]> {
     return [...this.users.values()]
       .filter((u) => u.username.startsWith(prefix))

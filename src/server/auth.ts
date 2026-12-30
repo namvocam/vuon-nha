@@ -4,6 +4,8 @@ export const SESSION_COOKIE = 'vn_session';
 export const SESSION_MS = 30 * 24 * 3_600_000;
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MS = 5 * 60_000;
+/** Tên đăng nhập bắt đầu bằng chuỗi này dành cho kiểm thử tích hợp; người chơi không đăng ký được. */
+export const TEST_USERNAME_PREFIX = 'zz_test_';
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const KEY_LEN = 32;

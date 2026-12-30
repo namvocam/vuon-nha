@@ -1,4 +1,4 @@
-import { SESSION_MS, hashToken, readSessionToken } from './auth';
+import { SESSION_MS, hashToken, readSessionToken, sessionCookie } from './auth';
 import { HttpError, json, matchPath } from './http';
 import type { AppDeps, Ctx, Route } from './http';
 import { accountRoutes } from './routes/account';
@@ -27,6 +27,8 @@ async function attachUser(ctx: Ctx): Promise<void> {
   ctx.user = await ctx.deps.store.getUserById(session.userId);
   if (ctx.user && session.expiresAt - ctx.now < SESSION_MS - DAY_MS) {
     await ctx.deps.store.touchSession(tokenHash, ctx.now + SESSION_MS);
+    // Trình duyệt cũng phải được báo hạn mới, nếu không nó tự bỏ cookie sau 30 ngày kể từ lúc đăng nhập.
+    ctx.renewCookie = sessionCookie(token, ctx.deps.secureCookies);
   }
 }
 
@@ -34,14 +36,17 @@ async function attachUser(ctx: Ctx): Promise<void> {
 export function createApp(deps: AppDeps): (req: Request) => Promise<Response> {
   return async (req) => {
     const url = new URL(req.url);
-    const ctx: Ctx = { deps, req, url, now: deps.now(), user: null, tokenHash: null };
+    const ctx: Ctx = { deps, req, url, now: deps.now(), user: null, tokenHash: null, renewCookie: null };
     try {
       for (const route of ROUTES) {
         if (route.method !== req.method) continue;
         const params = matchPath(route.pattern, url.pathname);
         if (!params) continue;
         await attachUser(ctx);
-        return await route.handler(ctx, params);
+        const res = await route.handler(ctx, params);
+        // Đường dẫn tự đặt cookie (đăng nhập, đăng xuất) thì giữ cookie của nó.
+        if (ctx.renewCookie && !res.headers.has('set-cookie')) res.headers.append('set-cookie', ctx.renewCookie);
+        return res;
       }
       throw new HttpError(404, 'not_found');
     } catch (err) {

@@ -89,3 +89,19 @@ test('refresh nạp lại vườn bạn', async () => {
   expect(visit.level).toBe(3);
   expect(changes()).toBe(1);
 });
+
+test('refresh bắt đầu trước khi một thao tác xong thì kết quả của nó bị bỏ (đã cũ)', async () => {
+  let releaseGet: (v: unknown) => void = () => undefined;
+  const afterSteal = { ...tilled('Minh'), level: 9 };
+  const api = {
+    get: () => new Promise<never>((resolve) => { releaseGet = resolve as (v: unknown) => void; }),
+    post: async () => ({ now: 2, ok: false, reason: 'already_stole', farm: afterSteal }) as never,
+  };
+  const visit = new VisitSession(api, { now: () => 777 }, { now: 1, owner: { id: 'u1', username: 'minh' }, farm: farm('Minh') }, () => undefined);
+  const refreshing = visit.refresh();
+  await visit.act({ type: 'steal', plot: 0 });
+  expect(visit.level).toBe(9);
+  releaseGet({ now: 1, owner: { id: 'u1', username: 'minh' }, farm: { ...farm('Minh'), level: 1 } });
+  await refreshing;
+  expect(visit.level).toBe(9);
+});

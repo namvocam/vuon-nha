@@ -47,23 +47,50 @@ test('sự kiện game được phát trước changed', () => {
 test('adopt khi hàng đợi rỗng: lấy vườn máy chủ', () => {
   const { s, events } = setup(true);
   const server = { ...newFarm('Lan'), gold: 42 };
-  s.adopt(server);
+  s.adopt(server, 1);
   expect(s.state).toBe(server);
   expect(events).toEqual([{ type: 'changed' }]);
 });
 
 test('adopt khi còn lệnh chờ: giữ vườn đang hiện', () => {
   const { s, events } = setup(false);
-  s.adopt({ ...newFarm('Lan'), gold: 42 });
+  s.adopt({ ...newFarm('Lan'), gold: 42 }, 1);
   expect(s.state.gold).toBe(500);
   expect(events).toEqual([]);
 });
 
 test('adopt ép buộc: thay kể cả khi còn lệnh chờ, báo resynced', () => {
   const { s, events } = setup(false);
-  s.adopt({ ...newFarm('Lan'), gold: 42 }, true);
+  s.adopt({ ...newFarm('Lan'), gold: 42 }, 1, true);
   expect(s.state.gold).toBe(42);
   expect(events).toEqual([{ type: 'changed' }, { type: 'resynced' }]);
+});
+
+test('adopt bỏ qua vườn cũ hơn vườn đã lấy (câu trả lời tới trễ)', () => {
+  const { s, events } = setup(true);
+  s.adopt({ ...newFarm('Lan'), gold: 50 }, 5);
+  s.adopt({ ...newFarm('Lan'), gold: 40 }, 4);
+  expect(s.state.gold).toBe(50);
+  expect(events).toEqual([{ type: 'changed' }]);
+  s.adopt({ ...newFarm('Lan'), gold: 60 }, 5);
+  expect(s.state.gold).toBe(60);
+  s.adopt({ ...newFarm('Lan'), gold: 70 }, 6);
+  expect(s.state.gold).toBe(70);
+});
+
+test('adopt ép buộc nhận cả vườn có rev thấp hơn, và lấy rev đó làm mốc', () => {
+  const { s } = setup(true);
+  s.adopt({ ...newFarm('Lan'), gold: 50 }, 5);
+  s.adopt({ ...newFarm('Lan'), gold: 30 }, 3, true);
+  expect(s.state.gold).toBe(30);
+  s.adopt({ ...newFarm('Lan'), gold: 40 }, 4);
+  expect(s.state.gold).toBe(40);
+});
+
+test('rev lúc bắt đầu là mốc đầu tiên', () => {
+  const s = new Session(newFarm('Lan'), clock, rnd, { idle: true, enqueue: () => undefined }, 7);
+  s.adopt({ ...newFarm('Lan'), gold: 1 }, 6);
+  expect(s.state.gold).toBe(500);
 });
 
 test('hủy đăng ký nghe', () => {

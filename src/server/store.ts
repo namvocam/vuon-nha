@@ -61,6 +61,12 @@ export interface Store {
   getUsersByIds(ids: string[]): Promise<UserRow[]>;
   getUserByUsername(username: string): Promise<UserRow | null>;
   updateUser(id: string, patch: UserPatch): Promise<void>;
+  /**
+   * Ghi nhận một lần sắp thử mật khẩu, trong một thao tác không chia cắt được (nhiều yêu cầu cùng lúc
+   * không đếm thiếu). Đang bị khóa: trả false, không đếm. Còn lại: đếm thêm một lần và trả true;
+   * lần thứ `maxAttempts` thì khóa tới `now + lockMs` và đưa bộ đếm về 0.
+   */
+  beginLoginAttempt(id: string, now: number, maxAttempts: number, lockMs: number): Promise<boolean>;
   /** Tên đăng nhập bắt đầu bằng `prefix` (so nguyên văn), sắp theo tên. */
   searchUsers(prefix: string, limit: number): Promise<UserRow[]>;
 

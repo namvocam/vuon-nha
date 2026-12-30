@@ -161,3 +161,47 @@ test('vnDay tính ngày theo giờ Việt Nam', () => {
   expect(vnDay(Date.UTC(2026, 11, 30, 16, 59, 59))).toBe('2026-12-30');
   expect(vnDay(Date.UTC(2026, 11, 30, 17, 0, 0))).toBe('2026-12-31');
 });
+
+test('nhiều lần đăng nhập sai cùng lúc: vẫn chỉ được thử 5 lần rồi bị khóa', async () => {
+  const t = makeTestApp();
+  await signup(t, 'lan');
+  const tries = await Promise.all(
+    Array.from({ length: 20 }, () => client(t).post('/api/login', { username: 'lan', password: 'saimatkhau' })),
+  );
+  expect(tries.filter((r) => r.status === 401)).toHaveLength(5);
+  expect(tries.filter((r) => r.status === 429)).toHaveLength(15);
+  expect((await client(t).post('/api/login', { username: 'lan', password: PASSWORD })).status).toBe(429);
+});
+
+test('phiên được gia hạn thì cookie cũng được gửi lại với hạn mới', async () => {
+  const t = makeTestApp();
+  const reg = await t.app(new Request('http://test/api/register', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'lan', password: PASSWORD, displayName: 'Lan' }),
+  }));
+  const first = reg.headers.getSetCookie()[0]!;
+  const cookie = first.split(';')[0]!;
+  // Trong ngày đầu: chưa cần gia hạn, không gửi lại cookie.
+  const same = await t.app(new Request('http://test/api/me', { headers: { cookie } }));
+  expect(same.headers.getSetCookie()).toEqual([]);
+  t.clock.now += 2 * DAY;
+  const later = await t.app(new Request('http://test/api/me', { headers: { cookie } }));
+  expect(later.status).toBe(200);
+  expect(later.headers.getSetCookie()).toEqual([first]);
+  // Đăng xuất đúng lúc phiên cần gia hạn: cookie bị xóa, không bị gửi lại.
+  t.clock.now += 2 * DAY;
+  const out = await t.app(new Request('http://test/api/logout', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}',
+  }));
+  expect(out.headers.getSetCookie()).toHaveLength(1);
+  expect(out.headers.getSetCookie()[0]).toContain('Max-Age=0');
+});
+
+test('tên đăng nhập bắt đầu bằng zz_test_ dành cho kiểm thử, không đăng ký được', async () => {
+  const t = makeTestApp();
+  const r = await client(t).post('/api/register', { username: 'zz_test_abc', password: PASSWORD, displayName: 'X' });
+  expect(r.status).toBe(400);
+  expect(r.body.error).toBe('bad_username');
+  expect(await t.store.getUserByUsername('zz_test_abc')).toBeNull();
+});

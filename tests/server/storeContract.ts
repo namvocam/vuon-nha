@@ -183,6 +183,27 @@ export function runStoreContract(name: string, make: () => Promise<Store>, prefi
       expect(await store.searchUsers(`${tag}%`, 10)).toEqual([]);
     });
 
+    test('beginLoginAttempt: đếm lần thử, tới lần thứ max thì khóa, đang khóa thì từ chối', async () => {
+      const store = await make();
+      const u = await user(store, 'lan');
+      for (let i = 0; i < 4; i++) expect(await store.beginLoginAttempt(u.id, 1000, 5, 300)).toBe(true);
+      expect(await store.getUserById(u.id)).toMatchObject({ failedLogins: 4, lockedUntil: 0 });
+      expect(await store.beginLoginAttempt(u.id, 1000, 5, 300)).toBe(true);
+      expect(await store.getUserById(u.id)).toMatchObject({ failedLogins: 0, lockedUntil: 1300 });
+      expect(await store.beginLoginAttempt(u.id, 1299, 5, 300)).toBe(false);
+      expect(await store.getUserById(u.id)).toMatchObject({ failedLogins: 0, lockedUntil: 1300 });
+      expect(await store.beginLoginAttempt(u.id, 1300, 5, 300)).toBe(true);
+      expect(await store.getUserById(u.id)).toMatchObject({ failedLogins: 1 });
+    });
+
+    test('beginLoginAttempt cùng lúc: đúng max lần được phép', async () => {
+      const store = await make();
+      const u = await user(store, 'lan');
+      const allowed = await Promise.all(Array.from({ length: 12 }, () => store.beginLoginAttempt(u.id, 1000, 5, 300)));
+      expect(allowed.filter(Boolean)).toHaveLength(5);
+      expect(await store.getUserById(u.id)).toMatchObject({ failedLogins: 0, lockedUntil: 1300 });
+    });
+
     test('phiên: tạo, đọc, gia hạn, xóa', async () => {
       const store = await make();
       const u = await user(store, 'lan');

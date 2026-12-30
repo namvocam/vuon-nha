@@ -18,6 +18,8 @@ export interface Ctx {
   now: number;
   user: UserRow | null;
   tokenHash: string | null;
+  /** Cookie phiên cần gửi lại kèm câu trả lời (phiên vừa được gia hạn). */
+  renewCookie: string | null;
 }
 
 export class HttpError extends Error {

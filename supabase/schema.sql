@@ -105,6 +105,28 @@ begin
 end;
 $$;
 
+-- Ghi nhận một lần sắp thử mật khẩu. Một lệnh update duy nhất, nên nhiều yêu cầu cùng lúc
+-- không đếm thiếu. Đang bị khóa: trả false. Còn lại: đếm thêm một lần và trả true;
+-- lần thứ p_max thì khóa tới p_now + p_lock_ms và đưa bộ đếm về 0.
+create or replace function vuon_nha_begin_login(p_user uuid, p_now bigint, p_max int, p_lock_ms bigint)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  v_id uuid;
+begin
+  update vuon_nha_users
+  set
+    locked_until = case when failed_logins + 1 >= p_max then p_now + p_lock_ms else locked_until end,
+    failed_logins = case when failed_logins + 1 >= p_max then 0 else failed_logins + 1 end
+  where id = p_user and locked_until <= p_now
+  returning id into v_id;
+  return v_id is not null;
+end;
+$;
+
 -- Một lần giúp hoặc hái trộm: ghi vườn chủ, vườn khách (nếu có), số kinh nghiệm giúp
 -- trong ngày (nếu có) và một dòng nhật ký. Ghi tất cả hoặc không gì.
 -- Trả false và không ghi gì nếu rev của bất kỳ vườn nào đã khác số được đưa.
@@ -211,9 +233,11 @@ end;
 $$;
 
 revoke all on function vuon_nha_register(text, text, jsonb, bigint) from public, anon, authenticated;
+revoke all on function vuon_nha_begin_login(uuid, bigint, int, bigint) from public, anon, authenticated;
 revoke all on function vuon_nha_commit_visit(jsonb) from public, anon, authenticated;
 revoke all on function vuon_nha_add_message(uuid, uuid, text, bigint) from public, anon, authenticated;
 grant execute on function vuon_nha_register(text, text, jsonb, bigint) to service_role;
+grant execute on function vuon_nha_begin_login(uuid, bigint, int, bigint) to service_role;
 grant execute on function vuon_nha_commit_visit(jsonb) to service_role;
 grant execute on function vuon_nha_add_message(uuid, uuid, text, bigint) to service_role;
 

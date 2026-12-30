@@ -29,6 +29,8 @@ export class Session implements FarmSource {
     private readonly clock: () => number,
     private readonly randomSeed: () => number,
     private readonly sender: CommandSender,
+    /** Số phiên bản (rev) của vườn máy chủ mới nhất đã lấy về. */
+    private rev = 0,
   ) {
     this.current = initial;
   }
@@ -67,10 +69,12 @@ export class Session implements FarmSource {
 
   /**
    * Lấy vườn của máy chủ. Khi còn lệnh chưa gửi xong thì bỏ qua (vườn đang hiện đi trước máy chủ),
-   * trừ khi `force`: lúc đó máy chủ đã bỏ các lệnh ấy.
+   * trừ khi `force`: lúc đó máy chủ đã bỏ các lệnh ấy. Vườn có `rev` thấp hơn vườn đã lấy là câu
+   * trả lời tới trễ (hỏi trước, về sau một lệnh mới hơn): bỏ qua, để không đè vườn cũ lên vườn mới.
    */
-  adopt(farm: FarmState, force = false): void {
-    if (!force && !this.sender.idle) return;
+  adopt(farm: FarmState, rev: number, force = false): void {
+    if (!force && (!this.sender.idle || rev < this.rev)) return;
+    this.rev = rev;
     this.current = farm;
     this.emit({ type: 'changed' });
     if (force) this.emit({ type: 'resynced' });

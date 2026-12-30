@@ -111,6 +111,14 @@ export class SupabaseStore implements Store {
     unwrap(await this.db.from(USERS).update(columns).eq('id', id), 'updateUser');
   }
 
+  async beginLoginAttempt(id: string, now: number, maxAttempts: number, lockMs: number): Promise<boolean> {
+    if (!isId(id)) return false;
+    return unwrap<boolean>(
+      await this.db.rpc('vuon_nha_begin_login', { p_user: id, p_now: now, p_max: maxAttempts, p_lock_ms: lockMs }),
+      'beginLoginAttempt',
+    ) === true;
+  }
+
   async searchUsers(prefix: string, limit: number): Promise<UserRow[]> {
     // Tên đăng nhập chỉ gồm a-z, 0-9 và gạch dưới; chuỗi tìm có ký tự khác thì không thể khớp tên nào.
     // Chặn ở đây cũng là để không ký tự nào mang nghĩa đặc biệt (%, *, dấu phẩy…) lọt vào bộ lọc.
