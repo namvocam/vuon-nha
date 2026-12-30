@@ -11,6 +11,7 @@ test('mọi lý do từ chối đều có câu tiếng Việt', () => {
   const all: RejectReason[] = [
     'bad_plot', 'wrong_state', 'unknown_crop', 'no_seed', 'bad_seed', 'no_incident', 'level_too_low',
     'not_enough_gold', 'not_next_plot', 'bad_quantity', 'not_enough_produce', 'nothing_to_sell', 'bad_name',
+    'already_stole', 'nothing_to_steal',
   ];
   for (const r of all) expect(REJECT_TEXT[r].length).toBeGreaterThan(0);
   expect(Object.keys(REJECT_TEXT).sort()).toEqual([...all].sort());
