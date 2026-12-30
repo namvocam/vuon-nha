@@ -4,4 +4,4 @@ export { plotView } from './view';
 export type { PlotView } from './view';
 export { incidentSchedule } from './incidents';
 export type { ScheduledIncident } from './incidents';
-export { applyCommand, newFarm, yieldFor } from './commands';
+export { applyCommand, newFarm, normalizeName, yieldFor } from './commands';

@@ -1,5 +1,5 @@
 import {
-  CROPS, MISS_PENALTY_PCT, PLOT_COUNT, START_GOLD, START_PLOTS, TREAT_XP,
+  CROPS, MAX_NAME_LEN, MAX_QTY, MISS_PENALTY_PCT, PLOT_COUNT, START_GOLD, START_PLOTS, TREAT_XP,
   cropDef, levelForXp, plotUnlockCost, plotUnlockLevel,
 } from './data';
 import type { Command, CropId, FarmState, GameEvent, PlotState, RejectReason, Result } from './types';
@@ -15,6 +15,22 @@ const reject = (reason: RejectReason): Result => ({ ok: false, reason });
 
 function isPlotIndex(plot: number): boolean {
   return Number.isInteger(plot) && plot >= 0 && plot < PLOT_COUNT;
+}
+
+function isQuantity(qty: number): boolean {
+  return Number.isInteger(qty) && qty >= 1 && qty <= MAX_QTY;
+}
+
+/** Vàng không bao giờ vượt quá số nguyên an toàn. */
+function addGold(gold: number, delta: number): number {
+  return Math.min(Number.MAX_SAFE_INTEGER, gold + delta);
+}
+
+/** Tên hợp lệ sau khi cắt khoảng trắng, hoặc null nếu không dùng được. */
+export function normalizeName(name: unknown): string | null {
+  if (typeof name !== 'string') return null;
+  const trimmed = name.trim();
+  return trimmed.length >= 1 && trimmed.length <= MAX_NAME_LEN ? trimmed : null;
 }
 
 function setPlot(state: FarmState, plot: number, value: PlotState): FarmState {
@@ -108,7 +124,61 @@ export function applyCommand(state: FarmState, cmd: Command, now: number): Resul
       return { ok: true, state: { ...next, gold: state.gold - cost }, events: [{ type: 'gold', delta: -cost }] };
     }
 
-    default:
-      return reject('wrong_state');
+    case 'buySeeds': {
+      const crop = cropDef(cmd.cropId);
+      if (!crop) return reject('unknown_crop');
+      if (!isQuantity(cmd.qty)) return reject('bad_quantity');
+      if (levelForXp(state.xp) < crop.level) return reject('level_too_low');
+      const cost = crop.seedPrice * cmd.qty;
+      if (state.gold < cost) return reject('not_enough_gold');
+      return {
+        ok: true,
+        state: {
+          ...state,
+          gold: state.gold - cost,
+          seeds: { ...state.seeds, [crop.id]: (state.seeds[crop.id] ?? 0) + cmd.qty },
+        },
+        events: [{ type: 'gold', delta: -cost }],
+      };
+    }
+
+    case 'sellProduce': {
+      const crop = cropDef(cmd.cropId);
+      if (!crop) return reject('unknown_crop');
+      if (!isQuantity(cmd.qty)) return reject('bad_quantity');
+      const have = state.produce[crop.id] ?? 0;
+      if (have < cmd.qty) return reject('not_enough_produce');
+      const gain = crop.sellPrice * cmd.qty;
+      return {
+        ok: true,
+        state: {
+          ...state,
+          gold: addGold(state.gold, gain),
+          produce: { ...state.produce, [crop.id]: have - cmd.qty },
+        },
+        events: [{ type: 'gold', delta: gain }],
+      };
+    }
+
+    case 'sellAll': {
+      let gain = 0;
+      const produce = { ...state.produce };
+      for (const crop of CROPS) {
+        gain += crop.sellPrice * (produce[crop.id] ?? 0);
+        if (crop.id in produce) produce[crop.id] = 0;
+      }
+      if (gain === 0) return reject('nothing_to_sell');
+      return {
+        ok: true,
+        state: { ...state, gold: addGold(state.gold, gain), produce },
+        events: [{ type: 'gold', delta: gain }],
+      };
+    }
+
+    case 'rename': {
+      const name = normalizeName(cmd.name);
+      if (name === null) return reject('bad_name');
+      return { ok: true, state: { ...state, playerName: name }, events: [] };
+    }
   }
 }
