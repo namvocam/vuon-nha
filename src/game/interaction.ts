@@ -33,3 +33,20 @@ export function commandFor(
       return tool === 'hand' ? { type: 'harvest', plot } : null;
   }
 }
+
+/** Công cụ dùng được trong vườn bạn, theo đúng thứ tự phím 1–4. */
+export const VISIT_TOOLS: readonly Tool[] = ['water', 'bug', 'weed', 'hand'];
+
+export type VisitAction =
+  | { type: 'help'; plot: number; kind: IncidentKind }
+  | { type: 'steal'; plot: number };
+
+/** Dùng `tool` lên một ô trong vườn bạn thì thành việc gì; `null` nếu không làm được gì ở ô đó. */
+export function visitActionFor(tool: Tool, plot: number, view: PlotView): VisitAction | null {
+  if (view.status === 'growing') {
+    const kind = TREATS[tool];
+    return kind ? { type: 'help', plot, kind } : null;
+  }
+  if (view.status === 'ripe') return tool === 'hand' ? { type: 'steal', plot } : null;
+  return null;
+}

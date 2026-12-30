@@ -1,9 +1,9 @@
 import { CROPS, cropDef } from '../../rules';
 import type { CropId } from '../../rules';
-import { TOOLS } from '../interaction';
+import { TOOLS, VISIT_TOOLS } from '../interaction';
 import type { Tool } from '../interaction';
 import type { Session } from '../session';
-import { TOOL_NAME } from '../text';
+import { TOOL_NAME, VISIT_TEXT } from '../text';
 import { button, el } from './dom';
 
 export interface ToolbarApi {
@@ -11,6 +11,10 @@ export interface ToolbarApi {
   /** Loại hạt sẽ gieo; null nếu túi hạt rỗng. */
   selectedCrop(): CropId | null;
   select(tool: Tool): void;
+  /** Các công cụ đang hiện, theo thứ tự phím số. */
+  tools(): readonly Tool[];
+  /** Vườn mình: đủ 6 công cụ. Vườn bạn: chỉ còn Tưới, Bắt sâu, Nhổ cỏ, Hái trộm. */
+  setMode(mode: 'home' | 'visit'): void;
 }
 
 /** Thanh công cụ ở mép dưới: 6 công cụ (phím 1–6) và danh sách hạt trong túi. */
@@ -18,6 +22,8 @@ export function mountToolbar(root: HTMLElement, session: Session): ToolbarApi {
   let current: Tool = 'hoe';
   let wanted: CropId | null = null;
   let pickerOpen = false;
+  let mode: 'home' | 'visit' = 'home';
+  const tools = (): readonly Tool[] => (mode === 'home' ? TOOLS : VISIT_TOOLS);
 
   const bar = el('div', 'toolbar');
   const picker = el('div', 'seed-picker');
@@ -36,23 +42,30 @@ export function mountToolbar(root: HTMLElement, session: Session): ToolbarApi {
     render();
   };
 
-  TOOLS.forEach((tool, i) => {
-    const b = button('tool', '', () => select(tool));
-    b.dataset.tool = tool;
-    const key = el('span', 'tool-key', String(i + 1));
-    const label = el('span', 'tool-label', TOOL_NAME[tool]);
-    const sub = el('span', 'tool-sub');
-    b.append(key, label, sub);
-    buttons.set(tool, b);
-    bar.append(b);
-  });
+  function build(): void {
+    buttons.clear();
+    bar.replaceChildren();
+    tools().forEach((tool, i) => {
+      const b = button('tool', '', () => select(tool));
+      b.dataset.tool = tool;
+      const key = el('span', 'tool-key', String(i + 1));
+      const label = el('span', 'tool-label', mode === 'visit' && tool === 'hand' ? VISIT_TEXT.stealTool : TOOL_NAME[tool]);
+      const sub = el('span', 'tool-sub');
+      b.append(key, label, sub);
+      buttons.set(tool, b);
+      bar.append(b);
+    });
+  }
+  build();
   root.append(picker, bar);
 
   function render(): void {
     for (const [tool, b] of buttons) b.classList.toggle('active', tool === current);
     const crop = selectedCrop();
-    const sub = buttons.get('seed')!.querySelector('.tool-sub')!;
-    sub.textContent = crop ? `${cropDef(crop)!.name} ×${count(crop)}` : 'Túi rỗng';
+    const seedButton = buttons.get('seed');
+    if (seedButton) {
+      seedButton.querySelector('.tool-sub')!.textContent = crop ? `${cropDef(crop)!.name} ×${count(crop)}` : 'Túi rỗng';
+    }
 
     picker.replaceChildren();
     picker.hidden = !(pickerOpen && current === 'seed');
@@ -78,5 +91,18 @@ export function mountToolbar(root: HTMLElement, session: Session): ToolbarApi {
   });
   render();
 
-  return { tool: () => current, selectedCrop, select };
+  return {
+    tool: () => current,
+    selectedCrop,
+    select,
+    tools,
+    setMode(next) {
+      if (next === mode) return;
+      mode = next;
+      pickerOpen = false;
+      current = tools()[0]!;
+      build();
+      render();
+    },
+  };
 }

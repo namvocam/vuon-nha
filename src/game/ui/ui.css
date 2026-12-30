@@ -283,3 +283,22 @@ html, body {
 .search-form .name-input { margin-top: 0; }
 .btn.danger { background: #e8674f; border-color: #c24a34; color: #fff; }
 .btn.danger:hover:not(:disabled) { background: #d95a43; }
+
+/* ---------- thăm vườn bạn ---------- */
+.visit-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px 6px 14px;
+  background: rgba(255, 246, 219, 0.96);
+  border: 2px solid #e8674f;
+  border-radius: 12px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+  pointer-events: auto;
+}
+.visit-title { font-weight: 700; color: #8a5a33; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

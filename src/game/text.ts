@@ -88,3 +88,19 @@ export const NET_TEXT = {
   sessionExpired: 'Phiên đăng nhập đã hết hạn',
   connecting: 'Đang vào vườn…',
 };
+
+/** Chữ của chế độ thăm vườn bạn. */
+export const VISIT_TEXT = {
+  notRipe: 'Cây chưa chín',
+  alreadyStole: 'Bạn đã hái ở ô này rồi',
+  nothingLeft: 'Ô này không còn gì để hái trộm',
+  helped: 'Đã giúp',
+  helpedNoXp: 'Đã giúp (hết lượt nhận kinh nghiệm hôm nay)',
+  kicked: 'Bạn không còn là bạn của chủ vườn',
+  home: 'Về nhà',
+  stealTool: 'Hái trộm',
+  entering: 'Đang sang vườn bạn…',
+  cannotEnter: 'Không sang được vườn này',
+  lost: 'Mất kết nối',
+  titleOf: (name: string, username: string, level: number) => `Vườn của ${name} (@${username}) · Cấp ${level}`,
+};

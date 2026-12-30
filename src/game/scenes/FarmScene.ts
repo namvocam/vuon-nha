@@ -9,6 +9,7 @@ import {
 } from '../layout';
 import type { Cell } from '../layout';
 import { findPath, nearestWalkable } from '../pathfinding';
+import type { FarmSource } from '../farmSource';
 import type { Session } from '../session';
 import { formatGold } from '../text';
 
@@ -71,9 +72,15 @@ export class FarmScene extends Phaser.Scene {
   private pendingClick: { x: number; y: number } | null = null;
   /** Giao diện HTML chạy trước khi cảnh dựng xong; trước lúc đó mọi API của cảnh không làm gì. */
   private ready = false;
+  /** Vườn đang vẽ: vườn mình, hoặc vườn bạn khi đang thăm. */
+  private source: FarmSource;
+  private mode: 'home' | 'visit' = 'home';
+  /** Đang chờ máy chủ trả lời một thao tác trong vườn bạn. */
+  private waiting = false;
 
   constructor(private readonly session: Session) {
     super('farm');
+    this.source = session;
   }
 
   preload(): void {
@@ -136,6 +143,29 @@ export class FarmScene extends Phaser.Scene {
 
   // ---------- API cho giao diện ----------
 
+  /** Đổi vườn đang vẽ. Nhân vật về đứng trước chòi, bỏ mọi việc đang dở. */
+  setSource(source: FarmSource, mode: 'home' | 'visit'): void {
+    this.source = source;
+    this.mode = mode;
+    this.waiting = false;
+    if (!this.ready) return;
+    this.path = [];
+    this.arrival = null;
+    this.pendingClick = null;
+    this.busyUntil = 0;
+    this.facing = 'down';
+    const spawn = cellCenter(SPAWN);
+    this.player.setPosition(spawn.x, spawn.y);
+    this.dog.setPosition(spawn.x - TILE, spawn.y + 6);
+    for (const sprites of this.plots) sprites.shown = '';
+    this.refreshPlots();
+  }
+
+  /** Khóa thao tác trong lúc chờ máy chủ; nhớ gỡ khi có câu trả lời. */
+  setWaiting(waiting: boolean): void {
+    this.waiting = waiting;
+  }
+
   walkToPlot(plot: number): void {
     this.walkTo(plotCell(plot), { kind: 'plot', plot });
   }
@@ -197,7 +227,7 @@ export class FarmScene extends Phaser.Scene {
   }
 
   isBusy(): boolean {
-    return this.ready && this.time.now < this.busyUntil;
+    return this.ready && (this.waiting || this.time.now < this.busyUntil);
   }
 
   // ---------- vòng lặp ----------
@@ -281,12 +311,13 @@ export class FarmScene extends Phaser.Scene {
   }
 
   private refreshPlots(): void {
-    const state = this.session.state;
-    const now = this.session.now();
-    const nextLocked = state.plots.findIndex((p) => p.kind === 'locked');
+    const plots = this.source.plots;
+    const now = this.source.now();
+    // Biển giá mở ô chỉ có nghĩa ở vườn mình.
+    const nextLocked = this.mode === 'home' ? plots.findIndex((p) => p.kind === 'locked') : -1;
 
     for (let i = 0; i < PLOT_COUNT; i++) {
-      const view = plotView(state.plots[i]!, now);
+      const view = plotView(plots[i]!, now);
       const sprites = this.plots[i]!;
       const shown = `${view.status}|${view.cropId ?? ''}|${view.stage ?? ''}|${view.activeIncidents.join(',')}`;
       if (shown === sprites.shown) continue;
@@ -300,7 +331,7 @@ export class FarmScene extends Phaser.Scene {
     }
     const needLevel = plotUnlockLevel(nextLocked);
     const label =
-      levelForXp(state.xp) < needLevel
+      levelForXp(this.session.state.xp) < needLevel
         ? `Cần cấp ${needLevel}`
         : `Mở: ${formatGold(plotUnlockCost(nextLocked))} vàng`;
     const pos = this.plotScreenPosition(nextLocked);
@@ -439,7 +470,8 @@ export class FarmScene extends Phaser.Scene {
     }
     const building = buildingAt(cell) ?? this.buildingImageAt(x, y);
     if (building) {
-      this.walkToBuilding(building);
+      // Chòi và quầy hạt giống là của chủ vườn: khách không vào được.
+      if (this.mode === 'home') this.walkToBuilding(building);
       return;
     }
     this.walkTo(cell, null);

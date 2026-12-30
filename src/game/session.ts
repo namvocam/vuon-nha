@@ -1,5 +1,6 @@
 import { applyCommand } from '../rules';
-import type { Command, FarmState, GameEvent, RejectReason } from '../rules';
+import type { Command, FarmState, GameEvent, PlotState, RejectReason } from '../rules';
+import type { FarmSource } from './farmSource';
 
 export type SessionEvent =
   | { type: 'changed' }
@@ -19,7 +20,7 @@ export interface CommandSender {
  * Vườn của chính người chơi. Lệnh được áp ngay bằng luật chơi để màn hình phản hồi tức thì,
  * rồi gửi lên máy chủ; vườn của máy chủ là chuẩn và được lấy về qua `adopt`.
  */
-export class Session {
+export class Session implements FarmSource {
   private current: FarmState;
   private readonly listeners = new Set<(e: SessionEvent) => void>();
 
@@ -34,6 +35,10 @@ export class Session {
 
   get state(): FarmState {
     return this.current;
+  }
+
+  get plots(): readonly PlotState[] {
+    return this.current.plots;
   }
 
   now(): number {
