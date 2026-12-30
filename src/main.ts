@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { cropDef, plotView } from './rules';
+import { cropDef, newFarm, plotView } from './rules';
 import { TOOLS, commandFor } from './game/interaction';
 import { FarmScene, GAME_HEIGHT, GAME_WIDTH } from './game/scenes/FarmScene';
 import { Session } from './game/session';
@@ -15,7 +15,8 @@ const ACTION_MS = 350;
 
 document.title = GAME_TITLE;
 
-const session = new Session(Date.now, () => Math.floor(Math.random() * 2 ** 32));
+// Tạm thời: vườn chỉ nằm trong bộ nhớ cho tới khi nối đăng nhập (bước kế tiếp).
+const session = new Session(newFarm('Nông dân'), Date.now, () => Math.floor(Math.random() * 2 ** 32), { idle: true, enqueue: () => {} });
 const scene = new FarmScene(session);
 
 const game = new Phaser.Game({

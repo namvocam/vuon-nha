@@ -1,22 +1,36 @@
-import { applyCommand, newFarm } from '../rules';
+import { applyCommand } from '../rules';
 import type { Command, FarmState, GameEvent, RejectReason } from '../rules';
 
 export type SessionEvent =
   | { type: 'changed' }
   | { type: 'rejected'; reason: RejectReason }
-  | { type: 'game'; event: GameEvent };
+  | { type: 'game'; event: GameEvent }
+  /** Vườn đang hiện đã bị thay bằng vườn của máy chủ vì hai bên lệch nhau. */
+  | { type: 'resynced' };
 
-const DEFAULT_NAME = 'Nông dân';
+/** Nơi nhận lệnh để gửi lên máy chủ (hàng đợi lệnh). */
+export interface CommandSender {
+  enqueue(cmd: Command): void;
+  /** true khi không còn lệnh nào đang gửi hay đang chờ. */
+  readonly idle: boolean;
+}
 
-/** Một phiên chơi: giữ trạng thái vườn, gửi lệnh vào luật chơi và báo cho giao diện. */
+/**
+ * Vườn của chính người chơi. Lệnh được áp ngay bằng luật chơi để màn hình phản hồi tức thì,
+ * rồi gửi lên máy chủ; vườn của máy chủ là chuẩn và được lấy về qua `adopt`.
+ */
 export class Session {
-  private current: FarmState = newFarm(DEFAULT_NAME);
+  private current: FarmState;
   private readonly listeners = new Set<(e: SessionEvent) => void>();
 
   constructor(
+    initial: FarmState,
     private readonly clock: () => number,
     private readonly randomSeed: () => number,
-  ) {}
+    private readonly sender: CommandSender,
+  ) {
+    this.current = initial;
+  }
 
   get state(): FarmState {
     return this.current;
@@ -26,7 +40,7 @@ export class Session {
     return this.clock();
   }
 
-  /** Số ngẫu nhiên cho một vụ gieo, luôn là số nguyên trong 0..2^32-1. */
+  /** Số ngẫu nhiên cho một vụ gieo, luôn là số nguyên trong 0..2^32-1. (Máy chủ sẽ thay bằng số của nó.) */
   nextSeed(): number {
     const v = this.randomSeed();
     return Number.isFinite(v) ? Math.floor(Math.abs(v)) % 2 ** 32 : 0;
@@ -40,9 +54,21 @@ export class Session {
       return false;
     }
     this.current = result.state;
+    this.sender.enqueue(cmd);
     for (const event of result.events) this.emit({ type: 'game', event });
     this.emit({ type: 'changed' });
     return true;
+  }
+
+  /**
+   * Lấy vườn của máy chủ. Khi còn lệnh chưa gửi xong thì bỏ qua (vườn đang hiện đi trước máy chủ),
+   * trừ khi `force`: lúc đó máy chủ đã bỏ các lệnh ấy.
+   */
+  adopt(farm: FarmState, force = false): void {
+    if (!force && !this.sender.idle) return;
+    this.current = farm;
+    this.emit({ type: 'changed' });
+    if (force) this.emit({ type: 'resynced' });
   }
 
   /** Đăng ký nghe; trả hàm để hủy. */
