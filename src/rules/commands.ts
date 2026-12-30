@@ -2,18 +2,18 @@ import {
   CROPS, MAX_NAME_LEN, MAX_QTY, MISS_PENALTY_PCT, PLOT_COUNT, START_GOLD, START_PLOTS, TREAT_XP,
   cropDef, levelForXp, plotUnlockCost, plotUnlockLevel,
 } from './data';
-import type { Command, CropId, FarmState, GameEvent, PlotState, RejectReason, Result } from './types';
+import type { Command, CropId, FarmState, GameEvent, IncidentKind, PlotState, RejectReason, Result } from './types';
 import { plotView } from './view';
 
 export function newFarm(playerName: string): FarmState {
   const plots: PlotState[] = [];
   for (let i = 0; i < PLOT_COUNT; i++) plots.push({ kind: i < START_PLOTS ? 'wild' : 'locked' });
-  return { version: 1, playerName, gold: START_GOLD, xp: 0, plots, seeds: {}, produce: {} };
+  return { version: 2, playerName, gold: START_GOLD, xp: 0, plots, seeds: {}, produce: {} };
 }
 
 const reject = (reason: RejectReason): Result => ({ ok: false, reason });
 
-function isPlotIndex(plot: number): boolean {
+export function isPlotIndex(plot: number): boolean {
   return Number.isInteger(plot) && plot >= 0 && plot < PLOT_COUNT;
 }
 
@@ -33,7 +33,7 @@ export function normalizeName(name: unknown): string | null {
   return trimmed.length >= 1 && trimmed.length <= MAX_NAME_LEN ? trimmed : null;
 }
 
-function setPlot(state: FarmState, plot: number, value: PlotState): FarmState {
+export function setPlot(state: FarmState, plot: number, value: PlotState): FarmState {
   const plots = state.plots.slice();
   plots[plot] = value;
   return { ...state, plots };
@@ -55,6 +55,30 @@ function gainXp(state: FarmState, amount: number, events: GameEvent[]): FarmStat
     events.push({ type: 'levelUp', level: after, unlockedCrops });
   }
   return next;
+}
+
+/** Cộng kinh nghiệm cho một vườn ngoài luồng lệnh (ví dụ thưởng vì giúp vườn bạn). */
+export function grantXp(state: FarmState, amount: number): { state: FarmState; events: GameEvent[] } {
+  const events: GameEvent[] = [];
+  return { state: gainXp(state, amount, events), events };
+}
+
+/**
+ * Đánh dấu một sự cố đang chờ là đã xử lý. Dùng chung cho chủ vườn (`treat`) và khách (`helpTreat`);
+ * không cộng kinh nghiệm.
+ */
+export function markTreated(
+  state: FarmState, plot: number, kind: IncidentKind, now: number,
+): { ok: true; state: FarmState } | { ok: false; reason: RejectReason } {
+  if (!isPlotIndex(plot)) return { ok: false, reason: 'bad_plot' };
+  const p = state.plots[plot]!;
+  const view = plotView(p, now);
+  if (p.kind !== 'planted' || view.status !== 'growing') return { ok: false, reason: 'wrong_state' };
+  if (!view.activeIncidents.includes(kind)) return { ok: false, reason: 'no_incident' };
+  return {
+    ok: true,
+    state: setPlot(state, plot, { kind: 'planted', planting: { ...p.planting, handled: [...p.planting.handled, kind] } }),
+  };
 }
 
 /**
@@ -80,7 +104,7 @@ export function applyCommand(state: FarmState, cmd: Command, now: number): Resul
       if (!Number.isInteger(cmd.seed) || cmd.seed < 0 || cmd.seed > 2 ** 32 - 1) return reject('bad_seed');
       const next = setPlot(state, cmd.plot, {
         kind: 'planted',
-        planting: { cropId: crop.id, plantedAt: now, seed: cmd.seed, handled: [] },
+        planting: { cropId: crop.id, plantedAt: now, seed: cmd.seed, handled: [], stolen: 0, thieves: [] },
       });
       return { ok: true, state: { ...next, seeds: { ...state.seeds, [crop.id]: have - 1 } }, events: [] };
     }
@@ -91,8 +115,10 @@ export function applyCommand(state: FarmState, cmd: Command, now: number): Resul
       if (view.status !== 'ripe') return reject('wrong_state');
       const crop = cropDef(view.cropId!)!;
       const missed = view.missedIncidents;
-      const qty = yieldFor(crop.baseYield, missed);
-      const events: GameEvent[] = [{ type: 'harvested', cropId: crop.id, qty, missed }];
+      const plot = state.plots[cmd.plot]!;
+      const stolen = plot.kind === 'planted' ? plot.planting.stolen : 0;
+      const qty = Math.max(0, yieldFor(crop.baseYield, missed) - stolen);
+      const events: GameEvent[] = [{ type: 'harvested', cropId: crop.id, qty, missed, stolen }];
       let next = setPlot(state, cmd.plot, { kind: 'wild' });
       next = { ...next, produce: { ...state.produce, [crop.id]: (state.produce[crop.id] ?? 0) + qty } };
       next = gainXp(next, crop.xp, events);
@@ -100,17 +126,10 @@ export function applyCommand(state: FarmState, cmd: Command, now: number): Resul
     }
 
     case 'treat': {
-      if (!isPlotIndex(cmd.plot)) return reject('bad_plot');
-      const plot = state.plots[cmd.plot]!;
-      const view = plotView(plot, now);
-      if (plot.kind !== 'planted' || view.status !== 'growing') return reject('wrong_state');
-      if (!view.activeIncidents.includes(cmd.kind)) return reject('no_incident');
+      const treated = markTreated(state, cmd.plot, cmd.kind, now);
+      if (!treated.ok) return reject(treated.reason);
       const events: GameEvent[] = [];
-      const next = setPlot(state, cmd.plot, {
-        kind: 'planted',
-        planting: { ...plot.planting, handled: [...plot.planting.handled, cmd.kind] },
-      });
-      return { ok: true, state: gainXp(next, TREAT_XP, events), events };
+      return { ok: true, state: gainXp(treated.state, TREAT_XP, events), events };
     }
 
     case 'unlockPlot': {

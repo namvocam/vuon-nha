@@ -39,6 +39,12 @@ export const START_GOLD = 500;
 /** Mỗi sự cố bỏ lỡ trừ bấy nhiêu phần trăm sản lượng. */
 export const MISS_PENALTY_PCT = 15;
 export const TREAT_XP = 1;
+/** Mỗi lần hái trộm lấy bấy nhiêu phần trăm sản lượng vụ (ít nhất 1 quả). */
+export const STEAL_PCT = 10;
+/** Tổng bị trộm mỗi vụ không quá bấy nhiêu phần trăm sản lượng vụ (ít nhất 1 quả). */
+export const STEAL_CAP_PCT = 30;
+/** Kinh nghiệm tối đa nhận được mỗi ngày nhờ giúp vườn bạn. */
+export const HELP_XP_PER_DAY = 30;
 export const MAX_NAME_LEN = 16;
 export const MAX_QTY = 9999;
 

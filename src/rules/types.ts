@@ -9,6 +9,10 @@ export interface Planting {
   plantedAt: number;
   seed: number;
   handled: IncidentKind[];
+  /** Tổng số quả đã bị hái trộm trong vụ này. */
+  stolen: number;
+  /** Mã tài khoản đã hái trộm vụ này. */
+  thieves: string[];
 }
 
 export type PlotState =
@@ -18,7 +22,7 @@ export type PlotState =
   | { kind: 'planted'; planting: Planting };
 
 export interface FarmState {
-  version: 1;
+  version: 2;
   playerName: string;
   gold: number;
   xp: number;
@@ -44,12 +48,13 @@ export type Command =
 export type RejectReason =
   | 'bad_plot' | 'wrong_state' | 'unknown_crop' | 'no_seed' | 'bad_seed'
   | 'no_incident' | 'level_too_low' | 'not_enough_gold' | 'not_next_plot'
-  | 'bad_quantity' | 'not_enough_produce' | 'nothing_to_sell' | 'bad_name';
+  | 'bad_quantity' | 'not_enough_produce' | 'nothing_to_sell' | 'bad_name'
+  | 'already_stole' | 'nothing_to_steal';
 
 export type GameEvent =
   | { type: 'xp'; amount: number }
   | { type: 'gold'; delta: number }
-  | { type: 'harvested'; cropId: CropId; qty: number; missed: number }
+  | { type: 'harvested'; cropId: CropId; qty: number; missed: number; stolen: number }
   | { type: 'levelUp'; level: number; unlockedCrops: CropId[] };
 
 export type Result =

@@ -17,6 +17,8 @@ export const REJECT_TEXT: Record<RejectReason, string> = {
   not_enough_produce: 'Không đủ nông sản',
   nothing_to_sell: 'Kho đang trống',
   bad_name: 'Tên phải từ 1 đến 16 ký tự',
+  already_stole: 'Bạn đã hái ở ô này rồi',
+  nothing_to_steal: 'Ô này không còn gì để hái trộm',
 };
 
 export const TOOL_NAME: Record<Tool, string> = {

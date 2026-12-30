@@ -9,14 +9,13 @@ import { mountHud } from './game/ui/hud';
 import { mountPlotInfo } from './game/ui/plotInfo';
 import { mountToolbar } from './game/ui/toolbar';
 import './game/ui/ui.css';
-import { openRepository } from './storage/repository';
 
 /** Thời gian nhân vật "bận" sau mỗi hành động, để mỗi lần bấm chỉ thành một lệnh. */
 const ACTION_MS = 350;
 
 document.title = GAME_TITLE;
 
-const session = new Session(openRepository(() => window.localStorage), Date.now, () => Math.floor(Math.random() * 2 ** 32));
+const session = new Session(Date.now, () => Math.floor(Math.random() * 2 ** 32));
 const scene = new FarmScene(session);
 
 const game = new Phaser.Game({
@@ -90,9 +89,6 @@ session.on((e) => {
     case 'rejected':
       if (!isDialogOpen()) scene.showFloatingText(REJECT_TEXT[e.reason], '#ffd0c4');
       break;
-    case 'saveFailed':
-      toast('Trình duyệt không cho lưu. Vườn sẽ mất khi đóng trang.');
-      break;
     case 'game': {
       const ev = e.event;
       if (ev.type === 'harvested') {
@@ -111,8 +107,7 @@ session.on((e) => {
   }
 });
 
-if (session.recoveredFromCorrupt) toast('Dữ liệu lưu bị hỏng, đã bắt đầu vườn mới.');
-if (session.startedFresh) openNamePrompt(session, true);
+openNamePrompt(session, true);
 
 if (import.meta.env.DEV) {
   // Chỉ có ở bản phát triển: cho phép xem trạng thái game từ console và từ kiểm thử trình duyệt.

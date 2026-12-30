@@ -103,7 +103,7 @@ describe('thu hoạch có sự cố', () => {
     const r = ok(applyCommand(s, { type: 'harvest', plot: 0 }, RIPE));
     expect(r.state.produce.cai_trang).toBe(4);
     expect(r.state.xp).toBe(2);
-    expect(r.events).toContainEqual({ type: 'harvested', cropId: 'cai_trang', qty: 4, missed: 3 });
+    expect(r.events).toContainEqual({ type: 'harvested', cropId: 'cai_trang', qty: 4, missed: 3, stolen: 0 });
   });
 
   test('bỏ lỡ một: còn 6', () => {
@@ -114,7 +114,7 @@ describe('thu hoạch có sự cố', () => {
   test('không có sự cố: đủ 8', () => {
     const r = ok(applyCommand(sown(S0), { type: 'harvest', plot: 0 }, RIPE));
     expect(r.state.produce.cai_trang).toBe(8);
-    expect(r.events).toContainEqual({ type: 'harvested', cropId: 'cai_trang', qty: 8, missed: 0 });
+    expect(r.events).toContainEqual({ type: 'harvested', cropId: 'cai_trang', qty: 8, missed: 0, stolen: 0 });
   });
 
   test('xử lý hết cả ba: đủ 8', () => {

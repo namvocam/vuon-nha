@@ -13,7 +13,7 @@ function sownCabbage(seed = 7): FarmState {
 
 test('vườn mới', () => {
   const f = newFarm('An');
-  expect(f.version).toBe(1);
+  expect(f.version).toBe(2);
   expect(f.playerName).toBe('An');
   expect(f.gold).toBe(500);
   expect(f.xp).toBe(0);
