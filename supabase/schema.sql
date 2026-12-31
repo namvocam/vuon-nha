@@ -113,7 +113,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_id uuid;
 begin
@@ -125,7 +125,7 @@ begin
   returning id into v_id;
   return v_id is not null;
 end;
-$;
+$$;
 
 -- Một lần giúp hoặc hái trộm: ghi vườn chủ, vườn khách (nếu có), số kinh nghiệm giúp
 -- trong ngày (nếu có) và một dòng nhật ký. Ghi tất cả hoặc không gì.
