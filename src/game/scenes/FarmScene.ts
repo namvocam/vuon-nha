@@ -66,6 +66,8 @@ export class FarmScene extends Phaser.Scene {
   private plots: PlotSprites[] = [];
   private facing: Facing = 'down';
   private path: Cell[] = [];
+  /** Vòng tròn nhỏ đánh dấu chỗ nhân vật đang đi tới sau khi bấm chuột. */
+  private moveMarker!: Phaser.GameObjects.Graphics;
   private arrival: Arrival = null;
   private busyUntil = 0;
   private walkClock = 0;
@@ -119,6 +121,10 @@ export class FarmScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 1)
       .setDepth(9_000);
+
+    this.moveMarker = this.add.graphics().setDepth(1).setVisible(false);
+    this.moveMarker.lineStyle(2, 0xffffff, 0.9).strokeCircle(0, 0, 7);
+    this.moveMarker.fillStyle(0xffffff, 0.9).fillCircle(0, 0, 2);
 
     const keyboard = this.input.keyboard!;
     this.cursors = keyboard.createCursorKeys();
@@ -263,6 +269,10 @@ export class FarmScene extends Phaser.Scene {
         moving = this.stepAlongPath(dt);
       }
     }
+
+    // Dấu đích chỉ hiện trong lúc đang đi theo đường đã bấm; nhấp nháy nhẹ cho dễ thấy.
+    this.moveMarker.setVisible(this.path.length > 0);
+    if (this.moveMarker.visible) this.moveMarker.setScale(1 + 0.15 * Math.sin(_time / 120));
 
     this.walkClock = moving ? this.walkClock + dt : 0;
     const step = moving ? ((Math.floor(this.walkClock * 8) % 2) + 1) as 1 | 2 : 0;
@@ -457,6 +467,8 @@ export class FarmScene extends Phaser.Scene {
     // Bắt đầu bằng việc về giữa ô đang đứng để không cắt chéo qua góc vật cản.
     this.path = [from, ...path];
     this.arrival = arrival;
+    const mark = cellCenter(goal);
+    this.moveMarker.setPosition(mark.x, mark.y);
   }
 
   private arrive(): void {
